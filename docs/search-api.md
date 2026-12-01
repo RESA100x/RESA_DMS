@@ -50,7 +50,7 @@ type:invoice AND (team:finance OR keyword:urgent) NOT status:draft
   `keyword`, `folder`, and `meta.<key>` for the metadata map. An unknown
   field is a `400`, not an empty result.
 - The same expression exists as plain serializable data
-  (`strata_common::FilterExpr`), so workflow steps can build filters as
+  (`resa_dms_common::FilterExpr`), so workflow steps can build filters as
   JSON instead of concatenating strings.
 
 ## Navigation queries (SEARCH-03)
@@ -62,7 +62,7 @@ type:invoice AND (team:finance OR keyword:urgent) NOT status:draft
 
 ## Stable references (SEARCH-04)
 
-Every document is addressable as `strata:doc:<uuid>` — the identity is the
+Every document is addressable as `resa-dms:doc:<uuid>` — the identity is the
 ID, so references survive renames, refilings, and storage moves.
 
 | Route | Purpose |

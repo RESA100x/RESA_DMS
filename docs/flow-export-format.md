@@ -2,7 +2,7 @@
 
 Implements **WORKFLOW-07** (portability guarantee), building on
 **WORKFLOW-06** (one serializable definition behind every representation).
-All workflow definitions can leave a Strata installation and come back —
+All workflow definitions can leave a RESA_DMS installation and come back —
 or move to another one — without loss. A DMS that accumulates hundreds of
 flows must never become un-replaceable because its logic is trapped inside.
 
@@ -13,7 +13,7 @@ document with the same shape:
 
 ```json
 {
-  "format": "strata-flows",
+  "format": "resa-dms-flows",
   "version": 1,
   "flows": [
     {
@@ -37,7 +37,7 @@ document with the same shape:
 }
 ```
 
-- `format` — always `"strata-flows"`. Importers reject anything else.
+- `format` — always `"resa-dms-flows"`. Importers reject anything else.
 - `version` — format version, currently `1`. Bumped only on breaking
   changes; an importer accepts exactly the versions it knows how to read
   and rejects the rest with a clear error instead of guessing.
@@ -75,7 +75,7 @@ import payload.
 ## Round-trip guarantee
 
 Export → import → identical behavior. This is contractual and covered by
-tests (`crates/strata-workflow/tests/export_import_api.rs`): a flow
+tests (`crates/resa-dms-workflow/tests/export_import_api.rs`): a flow
 exported from one engine and imported into another produces an identical
 export there, and executing the same trigger with the same input yields the
 same step trace — same nodes visited, same decisions, same outcomes.

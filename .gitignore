@@ -17,3 +17,12 @@ Thumbs.db
 
 # Local data created by dev runs
 /data/
+/library/
+
+# voidtools Everything: the index engine and the SDK client RESA_DMS loads.
+# Fetch the vendor's unmodified binaries with `scripts/fetch-everything.ps1`;
+# the installer bundles them, the repository does not carry them.
+/resources/Everything*.dll
+/resources/Everything*.lib
+/resources/everything/*
+!/resources/everything/License.txt

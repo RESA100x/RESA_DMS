@@ -1,0 +1,51 @@
+{
+	"$schema": "https://schema.tauri.app/config/2",
+	"productName": "RESA_DMS",
+	"version": "1.0.0",
+	"identifier": "com.resa.dms",
+	"build": {
+		"frontendDist": "../dist",
+		"devUrl": "http://localhost:5173",
+		"beforeDevCommand": "npm run dev",
+		"beforeBuildCommand": "npm run build"
+	},
+	"app": {
+		"windows": [
+			{
+				"title": "RESA_DMS",
+				"width": 1280,
+				"height": 820,
+				"minWidth": 960,
+				"minHeight": 640,
+				"resizable": true,
+				"center": true
+			}
+		],
+		"security": {
+			"csp": null
+		}
+	},
+	"bundle": {
+		"active": true,
+		"targets": ["msi", "nsis"],
+		"createUpdaterArtifacts": true,
+		"resources": {
+			"../../resources": "resources"
+		},
+		"icon": [
+			"icons/32x32.png",
+			"icons/128x128.png",
+			"icons/128x128@2x.png",
+			"icons/icon.icns",
+			"icons/icon.ico"
+		]
+	},
+	"plugins": {
+		"updater": {
+			"endpoints": [
+				"https://github.com/RESA100x/RESA_DMS/releases/latest/download/latest.json"
+			],
+			"pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IERDMEUyMUMzRjU3RUE4QjQKUldTMHFINzF3eUVPM0tyVlpaM2puTlAxWEN3TTJ6MERsSkIrVnR0OFJ2MkJGNHRweEs3Vk8rMVIK"
+		}
+	}
+}

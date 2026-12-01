@@ -1,6 +1,6 @@
-# Contributing to Strata
+# Contributing to RESA_DMS
 
-Thanks for your interest! Strata is young — the best way to help right now is to
+Thanks for your interest! RESA_DMS is young — the best way to help right now is to
 pick up an open issue or start a discussion before building something large.
 
 ## Workflow

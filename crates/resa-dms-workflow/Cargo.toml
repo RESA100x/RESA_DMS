@@ -1,0 +1,26 @@
+[package]
+name = "resa-dms-workflow"
+description = "RESA_DMS workflow engine: stores and executes user-defined flows"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+resa-dms-common.workspace = true
+
+anyhow.workspace = true
+axum.workspace = true
+jiff.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+http-body-util.workspace = true
+tower.workspace = true

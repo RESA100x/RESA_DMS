@@ -1,0 +1,16 @@
+[package]
+name = "resa-dms-common"
+description = "Shared domain types and utilities for RESA_DMS services"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+jiff.workspace = true
+serde.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

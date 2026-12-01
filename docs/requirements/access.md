@@ -43,7 +43,7 @@ metadata insertable into the document content itself.
 ## ACCESS-07 — Office-suite integration · `must`
 
 Documents open and save in the user's office applications (desktop, web, and
-mobile) via integration; saving creates a new version in Strata (STORE-11).
+mobile) via integration; saving creates a new version in RESA_DMS (STORE-11).
 Web surfaces must not lose functionality compared to desktop ones.
 
 ## ACCESS-08 — Collaboration · `must`

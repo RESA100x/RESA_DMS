@@ -1,7 +1,7 @@
 # Capture
 
 Part of the [requirements catalog](README.md). Capture covers every way a
-document enters Strata — digital-first: most inbound documents are digital,
+document enters RESA_DMS — digital-first: most inbound documents are digital,
 and the scan pipeline is deliberately secondary.
 
 ## CAPTURE-01 — Drag & drop filing · `must`

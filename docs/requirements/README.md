@@ -1,16 +1,16 @@
 # Requirements catalog
 
-The functional requirements for Strata originate from founding research on
+The functional requirements for RESA_DMS originate from founding research on
 customizable, company-wide document management systems (a qualitative study
 combining ECM literature and practitioner interviews), structured along the
 ECM lifecycle stages of the "House of DMS": **Capture, Preserve, Access,
 Search, Deliver** and **Workflow**, all resting on the pillar **Store**.
 
-The study's core conclusion is the reason Strata exists: a DMS suitable for
+The study's core conclusion is the reason RESA_DMS exists: a DMS suitable for
 organization-wide use must be flexible at every level, and that flexibility is
 achieved through **functional segmentation** into three independently adaptable
 components — user interface, logic (expressed entirely as workflows), and
-storage management — connected exclusively through APIs. Strata's three-layer
+storage management — connected exclusively through APIs. RESA_DMS's three-layer
 architecture implements exactly this; see [architecture.md](../architecture.md).
 
 ## Catalog
@@ -33,5 +33,5 @@ architecture implements exactly this; see [architecture.md](../architecture.md).
   release), `later` (valuable, deliberately deferred).
 - **Traceability.** Implementation issues and PRs reference requirement IDs.
   A requirement without a linked issue is unplanned, not rejected.
-- **Wording.** "The system" means Strata as a whole; the layer responsible
+- **Wording.** "The system" means RESA_DMS as a whole; the layer responsible
   (server, workflow engine, frontend) is named where it matters.

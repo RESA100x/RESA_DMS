@@ -1,0 +1,82 @@
+/* RESA design tokens — warm white, teal primary, large radius, border-first
+   hierarchy. Values are the single source of truth; no component hardcodes
+   a colour, radius, or shadow. */
+
+:root {
+	--color-primary: #4fc9da;
+	--color-primary-hover: #69d1e0;
+	--color-primary-active: #30a6b6;
+	--color-primary-light: #ddf8fc;
+	--color-primary-border-subtle: #b9e9f0;
+
+	--color-success: #b8d935;
+	--color-success-light: #f4fbdb;
+	--color-warning: #e8c444;
+	--color-warning-light: #fdf4d6;
+	--color-danger: #f06445;
+	--color-danger-light: #fff0ed;
+	--color-info: #4f55da;
+	--color-info-light: #eff0ff;
+
+	--bg-page: #ffffff;
+	--bg-surface: #ffffff;
+	--bg-module: rgba(248, 246, 242, 0.3);
+	--bg-subtle: #f8f6f2;
+	--bg-secondary: #f6f1e9;
+
+	--text-primary: #211f1c;
+	--text-strong: #403d38;
+	--text-secondary: #716d66;
+	--text-tertiary: #8e887a;
+	--text-muted: #968e7e;
+	--text-inverse: #ffffff;
+
+	--border-default: #eaeaea;
+	--border-subtle: #f6f1e9;
+	--border-emphasis: #dad3c3;
+	--focus-ring: rgba(79, 201, 218, 0.25);
+
+	--radius: 15.2px;
+	--radius-sm: 10px;
+	--radius-pill: 999px;
+
+	--space-1: 4px;
+	--space-2: 8px;
+	--space-3: 12px;
+	--space-4: 16px;
+	--space-5: 20px;
+	--space-6: 24px;
+
+	--font-ui: 'Vazirmatn', 'Segoe UI', Tahoma, sans-serif;
+	--text-xs: 11px;
+	--text-sm: 12px;
+	--text-md: 13px;
+	--text-lg: 15px;
+	--text-xl: 18px;
+}
+
+/* The UI font ships inside the installer: a freshly installed copy of the app
+   must not depend on the machine already having Vazirmatn. */
+@font-face {
+	font-family: 'Vazirmatn';
+	src: url('/fonts/Vazirmatn-Regular.ttf') format('truetype');
+	font-weight: 400;
+	font-style: normal;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: 'Vazirmatn';
+	src: url('/fonts/Vazirmatn-SemiBold.ttf') format('truetype');
+	font-weight: 500 600;
+	font-style: normal;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: 'Vazirmatn';
+	src: url('/fonts/Vazirmatn-Bold.ttf') format('truetype');
+	font-weight: 700 900;
+	font-style: normal;
+	font-display: swap;
+}

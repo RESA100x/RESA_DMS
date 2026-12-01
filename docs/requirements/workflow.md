@@ -1,9 +1,9 @@
 # Workflow
 
 Part of the [requirements catalog](README.md). The workflow system *is*
-Strata's logic layer: the founding research concludes that expressing all
+RESA_DMS's logic layer: the founding research concludes that expressing all
 business logic as workflows — created by the teams who need them — is what
-makes a DMS flexible enough for organization-wide use. This is Strata's core
+makes a DMS flexible enough for organization-wide use. This is RESA_DMS's core
 differentiator.
 
 ## WORKFLOW-01 — Team-built flows (low-code) · `must`

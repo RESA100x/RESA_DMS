@@ -1,42 +1,22 @@
-# sv
+# RESA_DMS frontend
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+React 19 + Vite UI, rendered inside the native Tauri v2 window. Persian / RTL,
+hand-written CSS (no Tailwind), RESA design tokens in `src/styles/tokens.css`.
 
-## Creating a project
-
-If you're seeing this, you've probably already done this step. Congrats!
-
-```sh
-# create a new project
-npx sv create my-app
+```powershell
+npm install
+npm run dev          # browser at http://localhost:5173 (talks to 127.0.0.1:8080)
+npm run build        # type-check + bundle to dist/
+npm run tauri dev    # native desktop window with hot reload
+npm run tauri build  # MSI / NSIS installer
 ```
 
-To recreate this project with the same configuration:
+## Modules
 
-```sh
-# recreate this project
-npx sv@0.16.2 create --template minimal --types ts --install npm frontend
-```
-
-## Developing
-
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
-
-```sh
-npm run dev
-
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
-```
-
-## Building
-
-To create a production version of your app:
-
-```sh
-npm run build
-```
-
-You can preview the production build with `npm run preview`.
-
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+| File | Purpose |
+|---|---|
+| `src/modules/Collector.tsx` | Pick a folder, scan it, filter the results, import files into PARA |
+| `src/modules/AllFiles.tsx` | Everything already in the library |
+| `src/modules/Projects.tsx` | PARA buckets and project cards |
+| `src/modules/Groups.tsx` | Duplicate files and probable versions |
+| `src/modules/Stats.tsx` | Index and library counters |

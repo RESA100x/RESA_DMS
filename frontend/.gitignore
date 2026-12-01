@@ -5,8 +5,12 @@ node_modules
 .vercel
 .netlify
 .wrangler
-/.svelte-kit
+/dist
 /build
+
+# Desktop shell (Tauri) build output
+/src-tauri/target
+/src-tauri/gen
 
 # OS
 .DS_Store

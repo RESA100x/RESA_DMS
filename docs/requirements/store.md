@@ -65,7 +65,7 @@ required to keep such files.
 ## STORE-10 — External references in dossiers · `should`
 
 A dossier can reference physical documents and records held in third-party
-systems, so the file is complete even when not everything lives in Strata.
+systems, so the file is complete even when not everything lives in RESA_DMS.
 
 ## STORE-11 — Versioning · `must`
 
