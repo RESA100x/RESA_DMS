@@ -24,6 +24,8 @@ export default function App() {
 	const [page, setPage] = useState<PageId>('home');
 	/** The project whose profile is open on the «پروژه‌ها» page. */
 	const [openProject, setOpenProject] = useState<string | null>(null);
+	/** A folder the dashboard asked the «نقشه فایل‌ها» page to open. */
+	const [mapFocus, setMapFocus] = useState<string | null>(null);
 
 	const refresh = useCallback(async () => {
 		try {
@@ -107,7 +109,15 @@ export default function App() {
 
 				<main className="grid grid--single">
 					{page === 'home' && (
-						<Dashboard stats={stats} documents={documents} onOpen={setPage} />
+						<Dashboard
+							stats={stats}
+							documents={documents}
+							onOpen={setPage}
+							onOpenFolder={(path) => {
+								setMapFocus(path);
+								setPage('map');
+							}}
+						/>
 					)}
 					{page === 'consolidate' && (
 						<Consolidate
@@ -119,7 +129,7 @@ export default function App() {
 					)}
 					{page === 'search' && <Search />}
 					{page === 'proposal' && <Proposal onOpenProjects={() => setPage('projects')} />}
-					{page === 'map' && <FileMap />}
+					{page === 'map' && <FileMap focus={mapFocus} onFocus={setMapFocus} />}
 					{page === 'groups' && <Groups />}
 					{page === 'projects' && (
 						<Projects documents={documents} focus={openProject} onFocus={setOpenProject} />
