@@ -65,6 +65,7 @@ pub struct Enumeration {
 /// Everything writes them itself (a GUID is stored as
 /// `"\\\\?\\Volume{…}"`). Written once, on first use: after that Everything
 /// owns the file and rewrites it on every exit.
+#[cfg(any(windows, test))]
 fn seed_text(rows: &[(String, String, bool)]) -> String {
     let quote = |value: String| format!("\"{}\"", value.replace('\\', "\\\\"));
     let quoted = |pick: fn(&(String, String, bool)) -> String| {
