@@ -2,7 +2,7 @@
 
 **سامانهٔ مدیریت و آرشیو اسناد — تک‌کاربره، آفلاین، برای ویندوز**
 
-![version](https://img.shields.io/badge/version-1.0.9-4FC9DA)
+![version](https://img.shields.io/badge/version-1.1.0-4FC9DA)
 ![platform](https://img.shields.io/badge/platform-Windows%2010%2F11-4FC9DA)
 ![stack](https://img.shields.io/badge/stack-Rust%20%2B%20Tauri%20v2%20%2B%20React%2019-4FC9DA)
 ![database](https://img.shields.io/badge/database-SQLite-4FC9DA)
@@ -144,6 +144,8 @@ RESA_DMS یک برنامهٔ رومیزی ویندوزی است: یک پنجره
 
 فایل‌های با هش یکسان (تکراری قطعی) و نسخه‌های احتمالی یک سند (نام یکسان، محتوای متفاوت) گروه‌بندی می‌شوند، مرتب بر اساس حجم قابل آزادسازی — برای اینکه بدانید پاک‌کردن تکراری‌ها چقدر فضا آزاد می‌کند.
 
+هر گروه را باز کنید تا همهٔ نسخه‌ها را ببینید، با کلیک روی نام فایل **پیش‌نمایش** بگیرید (تصویر و PDF داخل برنامه، بقیه با برنامهٔ پیش‌فرض ویندوز)، یک نسخه را به‌عنوان **نسخهٔ اصلی** انتخاب کنید و بقیه را با یک دکمه به **سبد بازیافت ویندوز** بفرستید. فایل از ایندکس هم حذف می‌شود، ولی در سبد بازیافت می‌ماند؛ اگر اشتباه بود از همان‌جا بازگردانید.
+
 ![نسخه‌ها و تکراری‌ها](docs/screenshots/09-groups.png)
 
 ### ایندکس و اسکن
@@ -168,6 +170,17 @@ RESA_DMS یک برنامهٔ رومیزی ویندوزی است: یک پنجره
 با ذخیرهٔ تنظیمات، ردیف‌های خارج از محدوده **همان لحظه** از ایندکس حذف و نقشه و آمار بازسازی می‌شوند تا اعداد با آنچه می‌بینید یکی باشد. محدوده در پایگاه داده ذخیره می‌شود و بعد از بستن و باز کردن برنامه هم می‌ماند.
 
 ![تنظیمات اسکن](docs/screenshots/05-settings.png)
+
+### پشتیبان‌گیری
+
+در همان صفحهٔ تنظیمات، بخش «پشتیبان‌گیری از ایندکس» یک کپی کامل و سالم از پایگاه داده (پروژه‌ها، تنظیمات و فهرست فایل‌ها) می‌گیرد:
+
+- **خودکار**: هنگام هر اجرا، اگر آخرین پشتیبان بیش از ۲۴ ساعت قدیمی باشد، در پس‌زمینه یک نسخهٔ تازه ساخته می‌شود.
+- **دستی**: دکمهٔ «همین حالا پشتیبان بگیر».
+- **نگهداری**: ۱۴ نسخهٔ آخر نگه داشته می‌شود و قدیمی‌ترها پاک می‌شوند.
+- **مسیر**: پوشهٔ `backups` کنار پایگاه داده؛ با دکمهٔ «نمایش پوشهٔ پشتیبان‌ها» در ویندوز باز می‌شود.
+
+پشتیبان‌گیری با `VACUUM INTO` انجام می‌شود؛ یعنی نسخه‌ای فشرده و سازگار حتی وقتی برنامه در حال کار است. فایل‌های اصلی روی درایوها دست‌نخورده می‌مانند — این نسخه برای بازگرداندن فهرست و تنظیمات است.
 
 ### به‌روزرسانی
 
@@ -306,6 +319,7 @@ cd frontend; npm run build
 | آدرس API | `127.0.0.1:8080` | `RESA_DMS_SERVER_ADDR` |
 | گزارش فرایند (سطح `info`) | `<پوشهٔ داده>/logs/resa-dms.log`، در ۴ مگابایت به `.log.1` می‌چرخد | `RUST_LOG` |
 | تنظیمات اسکن | جدول `settings` در همان پایگاه داده (کلید `scan_scope`) | — |
+| پشتیبان‌های ایندکس | `<پوشهٔ داده>/backups/resa-dms-YYYYMMDD-HHMMSS.db` (۱۴ نسخهٔ آخر) | — |
 
 ---
 
@@ -320,7 +334,8 @@ cd frontend; npm run build
 | پرونده‌ها | `GET|POST /dossiers`، `PUT /dossiers/{id}/acl`، `POST|DELETE /dossiers/{id}/entries` |
 | سیاست و نگهداشت | `GET|PUT /policy/status`، `GET|PUT /policy/placement`، `GET|PUT /retention/plan`، `POST /retention/sweep` |
 | جست‌وجو | `GET /search`، `GET /search/folders`، `GET /search/timeline`، `GET /refs/{reference}` |
-| ایندکس | `POST /index/scan`، `GET /index/scan/current`، `GET /index/jobs/{id}`، `GET /index/entries`، `GET /index/files`، `POST /index/files/reindex`، `GET /index/stats`، `GET /index/sources` |
+| ایندکس | `POST /index/scan`، `GET /index/scan/current`، `GET /index/jobs/{id}`، `GET /index/entries`، `GET /index/files`، `POST /index/files/reindex`، `POST /index/files/delete` (سبد بازیافت)، `GET /index/stats`، `GET /index/sources` |
+| پشتیبان‌گیری | `GET /backup`، `POST /backup` |
 | محدودهٔ اسکن | `GET|PUT /index/scope` |
 | نقشه | `GET /index/map/summary`، `GET /index/map/children`، `POST /index/map/rebuild` |
 | گروه‌ها | `GET /index/groups` |

@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use resa_dms_server::{AppState, serve, state_from_env};
+use resa_dms_server::{AppState, serve, spawn_daily_backup, state_from_env};
 
 mod updater;
 
@@ -35,6 +35,7 @@ pub fn run() {
     // Fill the catalogue on first launch: every drive except `C:`. Safe to
     // call on every start — it is a no-op once the marker is set.
     runtime.block_on(resa_dms_server::spawn_startup_scan(&state));
+    spawn_daily_backup(&state);
 
     start_api_server(runtime, state);
 

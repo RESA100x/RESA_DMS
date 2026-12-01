@@ -8,7 +8,7 @@
 //! All routes and behavior live in the library (`lib.rs`); this binary
 //! only binds the listener.
 
-use resa_dms_server::{serve, spawn_startup_scan, state_from_env};
+use resa_dms_server::{serve, spawn_daily_backup, spawn_startup_scan, state_from_env};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
@@ -20,6 +20,7 @@ async fn main() -> anyhow::Result<()> {
 
     let state = state_from_env().await?;
     spawn_startup_scan(&state).await;
+    spawn_daily_backup(&state);
     let addr = std::env::var("RESA_DMS_SERVER_ADDR").unwrap_or_else(|_| "0.0.0.0:8080".into());
     serve(&addr, state).await
 }

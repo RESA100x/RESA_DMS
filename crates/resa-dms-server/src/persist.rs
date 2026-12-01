@@ -601,6 +601,59 @@ impl Database {
         Ok(map)
     }
 
+    /// The subset of `paths` the catalogue actually holds, with their sizes.
+    ///
+    /// Deletion goes through this first: the API must never remove a path that
+    /// the index does not know, so a bug in the UI cannot delete arbitrary
+    /// files.
+    pub async fn paths_in_index(&self, paths: &[String]) -> anyhow::Result<Vec<(String, i64)>> {
+        if paths.is_empty() {
+            return Ok(Vec::new());
+        }
+        let placeholders = vec!["?"; paths.len()].join(",");
+        let sql = format!("SELECT path, size FROM fs_entries WHERE path IN ({placeholders})");
+        let mut query = sqlx::query(&sql);
+        for path in paths {
+            query = query.bind(path);
+        }
+        let rows = query.fetch_all(&self.pool).await?;
+        rows.iter()
+            .map(|row| Ok((row.try_get("path")?, row.try_get("size")?)))
+            .collect()
+    }
+
+    /// Drop entries whose files no longer exist on disk.
+    ///
+    /// The search index follows through the `fs_entries_fts_ad` trigger, so a
+    /// deleted file stops appearing in results immediately.
+    pub async fn forget_paths(&self, paths: &[String]) -> anyhow::Result<i64> {
+        if paths.is_empty() {
+            return Ok(0);
+        }
+        let placeholders = vec!["?"; paths.len()].join(",");
+        let sql = format!("DELETE FROM fs_entries WHERE path IN ({placeholders})");
+        let mut query = sqlx::query(&sql);
+        for path in paths {
+            query = query.bind(path);
+        }
+        let result = query.execute(&self.pool).await?;
+        Ok(result.rows_affected() as i64)
+    }
+
+    /// Write a consistent snapshot of the whole catalogue to `target`.
+    ///
+    /// `VACUUM INTO` is SQLite's own answer to "copy this database while it is
+    /// open": it takes a read lock, writes a compacted copy, and never leaves a
+    /// half-written file behind. The target must not exist yet.
+    pub async fn backup_to(&self, target: &std::path::Path) -> anyhow::Result<()> {
+        let target = target.to_string_lossy().to_string();
+        sqlx::query("VACUUM INTO ?1")
+            .bind(target)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
     /// Hashes shared by more than one file, biggest reclaimable win first.
     /// Doing this in SQLite keeps a million-row index out of the process.
     pub async fn duplicate_hashes(&self, limit: i64) -> anyhow::Result<Vec<String>> {

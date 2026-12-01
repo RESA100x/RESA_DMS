@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { open } from '@tauri-apps/plugin-dialog';
 
-import { api, type ScanScope } from '../api';
+import { api, type BackupReport, type ScanScope } from '../api';
+import { revealPath } from '../desktop';
 import { Badge, EmptyState, StatTile } from '../ui/bits';
-import { formatBytes, formatNumber } from '../ui/format';
+import { formatBytes, formatDate, formatNumber } from '../ui/format';
 import { Icon } from '../ui/icons';
 
 /**
@@ -21,6 +22,9 @@ export default function Settings() {
 	const [busy, setBusy] = useState(false);
 	const [message, setMessage] = useState<string | null>(null);
 	const [error, setError] = useState<string | null>(null);
+	const [backup, setBackup] = useState<BackupReport | null>(null);
+	const [backupBusy, setBackupBusy] = useState(false);
+	const [backupMessage, setBackupMessage] = useState<string | null>(null);
 
 	const apply = (next: ScanScope) => {
 		setScope(next);
@@ -33,7 +37,25 @@ export default function Settings() {
 			.scanScope()
 			.then(apply)
 			.catch((cause) => setError(cause instanceof Error ? cause.message : String(cause)));
+		api
+			.backups()
+			.then(setBackup)
+			.catch(() => setBackup(null));
 	}, []);
+
+	const runBackup = async () => {
+		setBackupBusy(true);
+		setBackupMessage(null);
+		try {
+			const report = await api.createBackup();
+			setBackup(report);
+			setBackupMessage('پشتیبان ساخته شد.');
+		} catch (cause) {
+			setBackupMessage(cause instanceof Error ? cause.message : 'پشتیبان‌گیری انجام نشد');
+		} finally {
+			setBackupBusy(false);
+		}
+	};
 
 	const drives = scope?.drives ?? [];
 	const allIncluded = drives.length > 0 && drives.every((drive) => include.has(drive.root));
@@ -237,6 +259,70 @@ export default function Settings() {
 							افزودن پوشه
 						</button>
 					</div>
+				</div>
+
+				<div className="panel">
+					<h3 className="section__title">
+						<Icon name="shield" size={15} />
+						پشتیبان‌گیری از ایندکس
+						{backup && backup.files.length > 0 && (
+							<span className="chip">{formatNumber(backup.files.length)}</span>
+						)}
+					</h3>
+					<p className="module__hint">
+						هر روز یک نسخهٔ کامل از دیتابیس ایندکس (پروژه‌ها، برچسب‌ها و فهرست فایل‌ها) کنار دادهٔ
+						برنامه ذخیره می‌شود و ۱۴ نسخهٔ آخر نگه داشته می‌شود. فایل‌های اصلی روی درایوها دست‌نخورده
+						می‌مانند؛ این نسخه برای بازگرداندن فهرست و تنظیمات است.
+					</p>
+
+					<div className="row row--wrap" style={{ marginTop: 'var(--space-3)' }}>
+						<button
+							className="button button--primary"
+							onClick={() => void runBackup()}
+							disabled={backupBusy}
+							type="button"
+						>
+							<Icon name="shield" size={15} />
+							{backupBusy ? 'در حال پشتیبان‌گیری…' : 'همین حالا پشتیبان بگیر'}
+						</button>
+						{backup && (
+							<button
+								className="button"
+								onClick={() => void revealPath(backup.folder)}
+								type="button"
+							>
+								<Icon name="reveal" size={15} />
+								نمایش پوشهٔ پشتیبان‌ها
+							</button>
+						)}
+					</div>
+
+					{backupMessage && (
+						<div className="notice notice--live" style={{ marginTop: 'var(--space-3)' }}>
+							{backupMessage}
+						</div>
+					)}
+
+					{backup && backup.files.length > 0 ? (
+						<ul className="scope-list" style={{ marginTop: 'var(--space-3)' }}>
+							{backup.files.map((file) => (
+								<li className="scope-row" key={file.path}>
+									<span className="scope-row__name" dir="ltr" title={file.path}>
+										{file.name}
+									</span>
+									<span className="scope-row__meta">
+										{formatBytes(file.size)} · {formatDate(file.modified_at)}
+									</span>
+								</li>
+							))}
+						</ul>
+					) : (
+						<EmptyState
+							icon="shield"
+							title="هنوز پشتیبانی ساخته نشده"
+							hint="اولین نسخه با دکمهٔ بالا یا در اجرای بعدی برنامه ساخته می‌شود."
+						/>
+					)}
 				</div>
 
 				<div className="panel">

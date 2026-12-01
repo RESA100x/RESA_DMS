@@ -49,6 +49,25 @@ export interface FileGroup {
 	entries: FsEntry[];
 }
 
+export interface DeleteReport {
+	deleted: string[];
+	failed: { path: string; error: string }[];
+	freed: number;
+}
+
+export interface BackupFile {
+	name: string;
+	path: string;
+	size: number;
+	modified_at: number;
+}
+
+export interface BackupReport {
+	folder: string;
+	files: BackupFile[];
+	due: boolean;
+}
+
 export interface IndexStats {
 	entries: number;
 	roots: string[];
@@ -487,6 +506,17 @@ export const api = {
 		if (kind) query.set('kind', kind);
 		return request<FileGroup[]>(`/index/groups?${query}`);
 	},
+
+	/** Move files to the Windows Recycle Bin and drop them from the index. */
+	deleteFiles: (paths: string[]) =>
+		request<DeleteReport>('/index/files/delete', {
+			method: 'POST',
+			body: JSON.stringify({ paths })
+		}),
+
+	backups: () => request<BackupReport>('/backup'),
+
+	createBackup: () => request<BackupReport>('/backup', { method: 'POST' }),
 
 	importFiles: (entryIds: string[], project: string, bucket: string) =>
 		request<{ imported: DocumentRecord[]; failed: string[] }>('/library/import', {

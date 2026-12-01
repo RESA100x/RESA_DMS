@@ -25,6 +25,13 @@ const SUMMARY_TTL: std::time::Duration = std::time::Duration::from_secs(60);
 static SUMMARY_CACHE: std::sync::Mutex<Option<(std::time::Instant, FileMap)>> =
     std::sync::Mutex::new(None);
 
+/// Drop the cached map summary after the index changed behind its back.
+pub(crate) fn invalidate_summary() {
+    if let Ok(mut cache) = SUMMARY_CACHE.lock() {
+        *cache = None;
+    }
+}
+
 #[derive(Debug, Deserialize)]
 pub struct ChildrenQuery {
     #[serde(default)]

@@ -96,6 +96,11 @@ pub enum ApiError {
     #[error("{0}")]
     NotFound(String),
 
+    /// The request itself is malformed: an empty list, too many items, a path
+    /// that is not absolute.
+    #[error("{0}")]
+    BadRequest(String),
+
     #[error("{0}")]
     Internal(String),
 }
@@ -123,6 +128,7 @@ impl ApiError {
             ApiError::InvalidReference(_) => StatusCode::BAD_REQUEST,
             ApiError::Unauthenticated(_) => StatusCode::UNAUTHORIZED,
             ApiError::NotFound(_) => StatusCode::NOT_FOUND,
+            ApiError::BadRequest(_) => StatusCode::BAD_REQUEST,
             ApiError::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }

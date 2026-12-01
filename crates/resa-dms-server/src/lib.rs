@@ -50,6 +50,7 @@ mod everything;
 mod identity;
 mod index;
 mod library;
+mod maintenance;
 mod maps;
 mod persist;
 mod placement;
@@ -63,6 +64,7 @@ mod search;
 pub use crypto::OperatorKey;
 pub use error::ApiError;
 pub use index::ScanJob;
+pub use maintenance::spawn_daily_backup;
 pub use persist::{PersistOp, Persister};
 pub use placement::StorageBackend;
 
@@ -130,6 +132,8 @@ pub struct AppState {
     last_scan: RwLock<Option<String>>,
     /// Root of the PARA library tree on disk.
     library_root: std::sync::OnceLock<std::path::PathBuf>,
+    /// Where the SQLite file lives, so backups land beside it.
+    database_path: std::sync::OnceLock<std::path::PathBuf>,
 }
 
 impl AppState {
@@ -157,6 +161,7 @@ impl AppState {
             jobs: std::sync::Arc::new(RwLock::new(HashMap::new())),
             last_scan: RwLock::new(None),
             library_root: std::sync::OnceLock::new(),
+            database_path: std::sync::OnceLock::new(),
         }
     }
 
@@ -195,6 +200,14 @@ impl AppState {
 
     pub(crate) fn set_library_root(&self, path: std::path::PathBuf) {
         let _ = self.library_root.set(path);
+    }
+
+    pub(crate) fn database_path(&self) -> Option<&std::path::Path> {
+        self.database_path.get().map(|path| path.as_path())
+    }
+
+    pub(crate) fn set_database_path(&self, path: std::path::PathBuf) {
+        let _ = self.database_path.set(path);
     }
 
     /// Route every mutation to durable storage from now on.
@@ -331,6 +344,13 @@ pub fn app(state: std::sync::Arc<AppState>) -> Router {
         .route("/index/entries", get(index::entries))
         .route("/index/files", get(index::files))
         .route("/index/files/reindex", post(index::reindex))
+        // Move duplicates to the Windows Recycle Bin; the index follows.
+        .route("/index/files/delete", post(maintenance::delete_files))
+        // Rolling catalogue backups, written beside the database.
+        .route(
+            "/backup",
+            get(maintenance::backups).post(maintenance::create_backup),
+        )
         .route("/index/stats", get(index::stats))
         .route("/index/sources", get(index::sources))
         .route("/index/scope", get(scope::show).put(scope::replace))
@@ -446,6 +466,7 @@ pub async fn state_from_env() -> anyhow::Result<std::sync::Arc<AppState>> {
     state.attach_persister(persister);
     state.restore(snapshot);
     state.set_library_root(std::path::PathBuf::from(&library_root));
+    state.set_database_path(std::path::PathBuf::from(&database_target));
 
     tracing::info!(
         database = %database_target,
@@ -528,6 +549,12 @@ pub async fn spawn_startup_scan(state: &std::sync::Arc<AppState>) {
     let Some(db) = state.db_handle() else {
         return;
     };
+    // A development or test run must be able to open the API without walking
+    // every drive: `RESA_DMS_SKIP_STARTUP_SCAN=1` keeps the catalogue as it is.
+    if std::env::var("RESA_DMS_SKIP_STARTUP_SCAN").as_deref() == Ok("1") {
+        tracing::info!("startup scan skipped by RESA_DMS_SKIP_STARTUP_SCAN");
+        return;
+    }
     // Build the project-detection snapshot in the background; the first
     // "همانندیابی" search then answers from memory instead of rebuilding keys
     // for 135k folders while the user waits.
