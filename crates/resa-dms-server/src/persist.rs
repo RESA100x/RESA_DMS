@@ -165,6 +165,10 @@ fn args_of(binds: &[Bind]) -> anyhow::Result<sqlx::sqlite::SqliteArguments<'stat
 /// Shortest term the trigram tokenizer can serve.
 const TRIGRAM_MIN: usize = 3;
 
+/// How many folder-name matches are folded into a file search. Each match
+/// becomes one `path` range, so this is also the ceiling on the query's size.
+const FOLDER_MATCH_LIMIT: usize = 200;
+
 /// FTS5 wants a quoted phrase; quotes inside the term are doubled.
 fn fts_phrase(text: &str) -> String {
     format!("\"{}\"", text.replace('"', "\"\""))
@@ -1309,17 +1313,35 @@ impl Database {
             .map(str::trim)
             .filter(|text| !text.is_empty());
         if let Some(text) = text {
+            let mut matched = String::new();
             if text.chars().count() >= TRIGRAM_MIN {
-                filters.push(
-                    "rowid IN (SELECT rowid FROM fs_entries_fts WHERE fs_entries_fts MATCH ?)"
-                        .to_string(),
+                matched.push_str(
+                    "rowid IN (SELECT rowid FROM fs_entries_fts WHERE fs_entries_fts MATCH ?)",
                 );
                 binds.push(Bind::Text(fts_phrase(text)));
             } else {
                 // Trigram cannot help below three characters.
-                filters.push("name LIKE ? ESCAPE '\\'".to_string());
+                matched.push_str("name LIKE ? ESCAPE '\\'");
                 binds.push(Bind::Text(format!("%{}%", escape_like(text))));
             }
+
+            // Windows-search behaviour: a phrase that names a *folder* returns
+            // the files inside it, not only the files whose own name carries
+            // it. `سرویس خواب` is a folder holding hundreds of photos with
+            // camera-ish names; without this the search finds the handful of
+            // files that spell the phrase themselves.
+            for folder in self.folders_named_like(text, FOLDER_MATCH_LIMIT).await? {
+                let trimmed = folder.trim_end_matches(['\\', '/']);
+                if trimmed.is_empty() {
+                    continue;
+                }
+                let (lower, upper) = prefix_bounds(trimmed);
+                matched.push_str(" OR (path >= ? AND path < ?)");
+                binds.push(Bind::Text(lower));
+                binds.push(Bind::Text(upper));
+            }
+
+            filters.push(format!("({matched})"));
         }
 
         if !query.exts.is_empty() {
@@ -1405,6 +1427,22 @@ impl Database {
 
     /// Folders whose name matches — the rollup is only ~135k rows, so scanning
     /// it beats maintaining a second full-text index over paths.
+    /// Folder paths whose *name* contains `term`, biggest first. The file
+    /// search turns each of these into one `path` range, so it is index work
+    /// and not a scan over the million-row table.
+    async fn folders_named_like(&self, term: &str, limit: usize) -> anyhow::Result<Vec<String>> {
+        let needle = format!("%{}%", escape_like(term));
+        let rows = sqlx::query(
+            "SELECT path FROM fs_folders WHERE name LIKE ? ESCAPE '\\' \
+             ORDER BY files DESC LIMIT ?",
+        )
+        .bind(needle)
+        .bind(limit as i64)
+        .fetch_all(&self.pool)
+        .await?;
+        rows.iter().map(|row| Ok(row.try_get("path")?)).collect()
+    }
+
     async fn matching_folders(
         &self,
         term: Option<&str>,

@@ -292,6 +292,11 @@ export default function Search() {
 					</button>
 				</div>
 
+				<p className="module__hint">
+					جست‌وجو هم نام فایل را می‌بیند و هم نام پوشه‌ها؛ اگر عبارتی را بنویسید که نام یک پوشه است،
+					همهٔ فایل‌های داخل آن پوشه هم در نتیجه می‌آیند.
+				</p>
+
 				<div className="hero__examples">
 					<span className="hero__examples-label">نوع فایل:</span>
 					{TYPE_PRESETS.map((preset) => (
