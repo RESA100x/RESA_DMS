@@ -73,6 +73,8 @@ const SKIP_DIRS: &[&str] = &[
     "windowsapps",
     "recovery",
     "perflogs",
+    // macOS resource-fork folder that travels with zipped projects.
+    "__macosx",
 ];
 
 /// Files with these names are OS litter, not documents.
@@ -83,6 +85,10 @@ const SKIP_FILES: &[&str] = &[
     "ehthumbs.db",
     "iconcache.db",
 ];
+
+/// Name prefixes that mark litter: Office lock files (`~$`) and the macOS
+/// AppleDouble companions (`._`) that come with zipped projects.
+const LITTER_PREFIXES: &[&str] = &["~$", "._"];
 
 /// How many entries are buffered before they are hashed and written to the
 /// database. Keeps memory flat and makes the UI fill up while a long scan runs.
@@ -176,6 +182,11 @@ pub struct FileGroup {
     pub label: String,
     /// Bytes that could be reclaimed by keeping a single copy.
     pub wasted: i64,
+    /// How many files the group really holds. `entries` may be shorter when a
+    /// family is huge, so the UI can say "showing 60 of 300".
+    pub total_entries: usize,
+    /// Size of every file in the group, listed or not.
+    pub total_bytes: i64,
     pub entries: Vec<FsEntry>,
 }
 
@@ -345,7 +356,7 @@ pub(crate) async fn start_scan(
                         Ok(_) => {}
                         Err(error) => tracing::warn!(%error, "index prune failed"),
                     }
-                    match db.purge_skipped(SKIP_DIRS, SKIP_FILES, &["~$"]).await {
+                    match db.purge_skipped(SKIP_DIRS, SKIP_FILES, LITTER_PREFIXES).await {
                         Ok(removed) if removed > 0 => {
                             tracing::info!(removed, "removed tooling and litter files from the index");
                         }
@@ -619,11 +630,14 @@ pub async fn groups(
         }
         for (hash, members) in by_hash {
             if members.len() > 1 {
+                let total_bytes: i64 = members.iter().map(|entry| entry.size.max(0)).sum();
                 groups.push(FileGroup {
                     id: format!("dup-{}", &hash[..12.min(hash.len())]),
                     kind: "duplicate".into(),
                     label: format!("{} نسخه یکسان", members.len()),
                     wasted: reclaimable(&members),
+                    total_entries: members.len(),
+                    total_bytes,
                     entries: members,
                 });
             }
@@ -642,13 +656,18 @@ pub async fn groups(
 
         let mut by_name: HashMap<String, Vec<FsEntry>> = HashMap::new();
         for entry in &entries {
+            if is_litter_name(&entry.name) {
+                continue;
+            }
             by_name
                 .entry(normalize_name(&entry.name))
                 .or_default()
                 .push(entry.clone());
         }
         for (key, members) in by_name {
-            if members.len() < 2 {
+            // A two-letter stem ("a", "1") matches half the disk and tells the
+            // user nothing; real version families have a word-like stem.
+            if members.len() < 2 || key.chars().count() < 4 {
                 continue;
             }
             let distinct: std::collections::HashSet<&Option<String>> =
@@ -656,11 +675,20 @@ pub async fn groups(
             if distinct.len() < 2 {
                 continue;
             }
+            let mut members = members;
+            members.sort_by(|a, b| b.modified_at.cmp(&a.modified_at).then(a.path.cmp(&b.path)));
+            let total_entries = members.len();
+            let total_bytes: i64 = members.iter().map(|entry| entry.size.max(0)).sum();
+            members.truncate(VERSION_GROUP_MAX);
             groups.push(FileGroup {
                 id: format!("ver-{}", sanitize_id(&key)),
                 kind: "versions".into(),
                 label: members[0].name.clone(),
-                wasted: reclaimable(&members),
+                // Keeping an older revision is a choice, not wasted space, so
+                // version groups never claim reclaimable bytes.
+                wasted: 0,
+                total_entries,
+                total_bytes,
                 entries: members,
             });
         }
@@ -669,7 +697,12 @@ pub async fn groups(
     // Biggest win first: a group's value is the space it would free, not how
     // many files it happens to contain (thousands of identical 1-byte files
     // are noise).
-    groups.sort_by(|a, b| b.wasted.cmp(&a.wasted).then(b.entries.len().cmp(&a.entries.len())));
+    groups.sort_by(|a, b| {
+        b.wasted
+            .cmp(&a.wasted)
+            .then(b.total_entries.cmp(&a.total_entries))
+            .then(a.label.cmp(&b.label))
+    });
     if let Some(limit) = query.limit {
         groups.truncate(limit.clamp(1, 5000));
     }
@@ -693,6 +726,18 @@ fn sanitize_id(value: &str) -> String {
 
 /// Strip extension, case, digits and common version words so "Contract v2
 /// final.pdf" and "contract (1).docx" land in the same bucket.
+/// How many members one version group returns. The card shows the count; the
+/// list itself stays short enough to render.
+const VERSION_GROUP_MAX: usize = 60;
+
+/// OS litter by name alone, so an index built before the scan filter existed
+/// still produces clean groups.
+fn is_litter_name(name: &str) -> bool {
+    let lowered = name.to_ascii_lowercase();
+    LITTER_PREFIXES.iter().any(|prefix| name.starts_with(prefix))
+        || SKIP_FILES.contains(&lowered.as_str())
+}
+
 fn normalize_name(name: &str) -> String {
     let stem = name.rsplit_once('.').map(|(stem, _)| stem).unwrap_or(name);
     let mut cleaned = String::with_capacity(stem.len());
@@ -786,8 +831,7 @@ fn update_job(
 /// apply it after the fact, and the index is purged with the same rule so an
 /// earlier scan cannot leave the two sources disagreeing.
 pub(crate) fn is_skipped(path: &str, name: &str) -> bool {
-    let lowered = name.to_ascii_lowercase();
-    if name.starts_with("~$") || SKIP_FILES.contains(&lowered.as_str()) {
+    if is_litter_name(name) {
         return true;
     }
     path.split(['\\', '/'])
@@ -913,7 +957,9 @@ fn walk(
 
             let name = entry.file_name().to_string_lossy().to_string();
             let lowered = name.to_lowercase();
-            if name.starts_with("~$") || SKIP_FILES.contains(&lowered.as_str()) {
+            if LITTER_PREFIXES.iter().any(|prefix| name.starts_with(prefix))
+                || SKIP_FILES.contains(&lowered.as_str())
+            {
                 continue;
             }
 

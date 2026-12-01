@@ -44,6 +44,8 @@ export interface FileGroup {
 	kind: 'duplicate' | 'versions';
 	label: string;
 	wasted: number;
+	total_entries: number;
+	total_bytes: number;
 	entries: FsEntry[];
 }
 

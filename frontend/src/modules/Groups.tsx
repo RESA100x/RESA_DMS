@@ -3,17 +3,19 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, type FileGroup } from '../api';
 import { revealPath } from '../desktop';
 import { Badge, EmptyState, ExtBadge, StatTile } from '../ui/bits';
-import { formatBytes, formatNumber } from '../ui/format';
+import { formatBytes, formatDate, formatNumber } from '../ui/format';
 import { Icon } from '../ui/icons';
 
 export default function Groups() {
 	const [duplicates, setDuplicates] = useState<FileGroup[]>([]);
 	const [versions, setVersions] = useState<FileGroup[]>([]);
 	const [loading, setLoading] = useState(false);
+	const [error, setError] = useState<string | null>(null);
 	const [openId, setOpenId] = useState<string | null>(null);
 
 	const load = useCallback(async () => {
 		setLoading(true);
+		setError(null);
 		try {
 			const [nextDuplicates, nextVersions] = await Promise.all([
 				api.groups('duplicate', 100),
@@ -21,9 +23,10 @@ export default function Groups() {
 			]);
 			setDuplicates(nextDuplicates);
 			setVersions(nextVersions);
-		} catch {
+		} catch (cause) {
 			setDuplicates([]);
 			setVersions([]);
+			setError(cause instanceof Error ? cause.message : 'ارتباط با موتور ایندکس برقرار نشد');
 		} finally {
 			setLoading(false);
 		}
@@ -67,6 +70,23 @@ export default function Groups() {
 						<span className="tile__label">دوباره محاسبه کن</span>
 					</div>
 				</div>
+
+				{error && (
+					<div className="notice notice--warning">
+						<Icon name="warning" size={16} />
+						<span>گروه‌ها خوانده نشد: {error}</span>
+						<button className="button button--sm" onClick={load}>
+							تلاش دوباره
+						</button>
+					</div>
+				)}
+
+				{loading && duplicates.length === 0 && versions.length === 0 && !error && (
+					<div className="notice">
+						<Icon name="refresh" size={16} />
+						<span>در حال گروه‌بندی فایل‌ها؛ برای ایندکس بزرگ چند ثانیه طول می‌کشد…</span>
+					</div>
+				)}
 
 				<div className="split">
 					<div className="panel">
@@ -127,19 +147,28 @@ function GroupCard({
 	open: boolean;
 	onToggle: () => void;
 }) {
+	const isDuplicate = group.kind === 'duplicate';
+	const total = group.total_bytes ?? group.entries.reduce((sum, entry) => sum + entry.size, 0);
+	const count = group.total_entries ?? group.entries.length;
 	return (
 		<article className={open ? 'gcard gcard--open' : 'gcard'}>
 			<button className="gcard__head" onClick={onToggle} type="button">
 				<span className="gcard__icon">
-					<Icon name={group.kind === 'duplicate' ? 'copy' : 'layers'} size={16} />
+					<Icon name={isDuplicate ? 'copy' : 'layers'} size={16} />
 				</span>
 				<span className="gcard__text">
 					<span className="gcard__label">{group.label}</span>
 					<span className="gcard__meta">
-						{formatNumber(group.entries.length)} نسخه · {formatBytes(group.wasted)} قابل آزادسازی
+						{formatNumber(count)} نسخه ·{' '}
+						{isDuplicate
+							? `${formatBytes(group.wasted)} قابل آزادسازی`
+							: `${formatBytes(total)} در مجموع`}
+						{group.entries.length < count && ` · نمایش ${formatNumber(group.entries.length)} مورد`}
 					</span>
 				</span>
-				<span className="gcard__size">{formatBytes(group.wasted)}</span>
+				<span className={isDuplicate ? 'gcard__size' : 'gcard__size gcard__size--muted'}>
+					{formatBytes(isDuplicate ? group.wasted : total)}
+				</span>
 				<Icon
 					name="chevron"
 					size={15}
@@ -156,7 +185,12 @@ function GroupCard({
 							<span className="folder__name" title={entry.path}>
 								{entry.name}
 							</span>
-							<span className="folder__meta">{formatBytes(entry.size)}</span>
+							<span className="folder__meta">
+								{formatBytes(entry.size)}
+								{entry.modified_at > 0 && (
+									<span className="folder__date"> · {formatDate(entry.modified_at)}</span>
+								)}
+							</span>
 							<span className="folder__path" dir="ltr" title={entry.path}>
 								{entry.path}
 							</span>

@@ -2279,6 +2279,13 @@ select {
 	overflow: auto;
 }
 
+/* A column flex box with `max-height` shrinks its items to fit, which
+   collapsed every card to a 2px stripe. Cards keep their natural height and
+   the list scrolls instead. */
+.glist > * {
+	flex: 0 0 auto;
+}
+
 .gcard {
 	border: 1px solid var(--border-default);
 	border-radius: var(--radius-sm);
@@ -2338,6 +2345,15 @@ select {
 	color: var(--color-danger);
 	font-size: var(--text-sm);
 	font-weight: 600;
+}
+
+.gcard__size--muted {
+	color: var(--text-secondary);
+	font-weight: 500;
+}
+
+.folder__date {
+	color: var(--text-tertiary);
 }
 
 .gcard__chevron {
