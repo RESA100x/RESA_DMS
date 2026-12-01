@@ -3850,3 +3850,78 @@ select {
 	flex: 1;
 	min-width: 200px;
 }
+
+/* Scan scope settings: one row per drive, one row per excluded folder. */
+.scope-list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.scope-row {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	padding: var(--space-2) var(--space-3);
+	border: 1px solid var(--border-default);
+	border-radius: var(--radius-sm);
+	background: var(--bg-surface);
+	transition: border-color 120ms ease, background 120ms ease;
+}
+
+.scope-row--on {
+	border-color: var(--color-primary-border-subtle);
+	background: var(--color-primary-light);
+}
+
+.scope-row--off {
+	border-style: dashed;
+	border-color: var(--border-emphasis);
+	background: var(--bg-subtle);
+}
+
+.scope-row__toggle {
+	display: grid;
+	place-items: center;
+	width: 24px;
+	height: 24px;
+	flex: none;
+	border: 1px solid var(--border-emphasis);
+	border-radius: 7px;
+	background: var(--bg-surface);
+	color: var(--text-muted);
+	cursor: pointer;
+	transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.scope-row__toggle[data-on='true'] {
+	background: var(--color-primary);
+	border-color: var(--color-primary-active);
+	color: var(--text-inverse);
+}
+
+.scope-row__toggle:hover {
+	border-color: var(--color-primary-active);
+}
+
+.scope-row__name {
+	font-weight: 600;
+	color: var(--text-strong);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.scope-row__meta {
+	margin-inline-start: auto;
+	font-size: var(--text-sm);
+	color: var(--text-tertiary);
+	white-space: nowrap;
+}
+
+.scope-row .icon-button {
+	margin-inline-start: auto;
+}

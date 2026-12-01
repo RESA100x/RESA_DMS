@@ -211,6 +211,20 @@ pub(crate) async fn start_scan(
         .db_handle()
         .ok_or_else(|| ApiError::Internal("no database attached".into()))?;
 
+    // Folders the user excluded in the settings are never walked, and a root
+    // that sits inside one of them is dropped outright.
+    let scope = crate::scope::ScanScope::load(&db).await;
+    let excludes = scope.excludes();
+    let roots: Vec<String> = roots
+        .into_iter()
+        .filter(|root| !crate::scope::is_excluded(&excludes, root))
+        .collect();
+    if roots.is_empty() {
+        return Err(ApiError::Internal(
+            "همهٔ مسیرهای انتخاب‌شده در تنظیمات محدودهٔ اسکن حذف شده‌اند".into(),
+        ));
+    }
+
     // `auto` prefers Everything when it is installed *and* running; the walker
     // is always available and is what the desktop app falls back to.
     let everything_status = crate::everything::status();
@@ -292,12 +306,20 @@ pub(crate) async fn start_scan(
         let progress = jobs.clone();
         let progress_id = job_id.clone();
         let walk_roots = roots.clone();
+        let walk_excludes = excludes.clone();
 
         let walked = tokio::task::spawn_blocking(move || {
             if use_everything {
-                enumerate_with_everything(&walk_roots, &progress, &progress_id, tx, known)
+                enumerate_with_everything(
+                    &walk_roots,
+                    &walk_excludes,
+                    &progress,
+                    &progress_id,
+                    tx,
+                    known,
+                )
             } else {
-                walk(&walk_roots, &progress, &progress_id, tx, known)
+                walk(&walk_roots, &walk_excludes, &progress, &progress_id, tx, known)
             }
         })
         .await;
@@ -329,6 +351,13 @@ pub(crate) async fn start_scan(
                         }
                         Ok(_) => {}
                         Err(error) => tracing::warn!(%error, "skipped-file purge failed"),
+                    }
+                    match db.purge_excluded(&excludes).await {
+                        Ok(removed) if removed > 0 => {
+                            tracing::info!(removed, "removed excluded folders from the index");
+                        }
+                        Ok(_) => {}
+                        Err(error) => tracing::warn!(%error, "excluded-folder purge failed"),
                     }
                 }
 
@@ -769,6 +798,7 @@ pub(crate) fn is_skipped(path: &str, name: &str) -> bool {
 /// master-file-table index instead of a directory traversal.
 fn enumerate_with_everything(
     roots: &[String],
+    excludes: &[String],
     jobs: &Arc<std::sync::RwLock<HashMap<String, ScanJob>>>,
     job_id: &str,
     tx: tokio::sync::mpsc::UnboundedSender<Vec<FsEntry>>,
@@ -781,7 +811,10 @@ fn enumerate_with_everything(
         // Everything reports every file it knows about, including tooling
         // folders the walker prunes while descending. Filtering here keeps the
         // two sources producing the same catalogue.
-        batch.retain(|entry| !is_skipped(&entry.path, &entry.name));
+        batch.retain(|entry| {
+            !is_skipped(&entry.path, &entry.name)
+                && !crate::scope::is_excluded(excludes, &entry.path)
+        });
         for entry in &mut batch {
             entry.hash = known
                 .get(&entry.path)
@@ -811,7 +844,14 @@ fn enumerate_with_everything(
                     roots = ?outcome.uncovered,
                     "Everything does not index these volumes; walking them directly"
                 );
-                errors += walk(&outcome.uncovered, jobs, job_id, walk_tx, known)?;
+                errors += walk(
+                    &outcome.uncovered,
+                    excludes,
+                    jobs,
+                    job_id,
+                    walk_tx,
+                    known,
+                )?;
             }
             Ok(errors)
         }
@@ -823,6 +863,7 @@ fn enumerate_with_everything(
 /// a blocking thread. Returns the number of unreadable entries.
 fn walk(
     roots: &[String],
+    excludes: &[String],
     jobs: &Arc<std::sync::RwLock<HashMap<String, ScanJob>>>,
     job_id: &str,
     tx: tokio::sync::mpsc::UnboundedSender<Vec<FsEntry>>,
@@ -846,8 +887,16 @@ fn walk(
             .follow_links(false)
             .into_iter()
             .filter_entry(|entry| {
+                if !entry.file_type().is_dir() {
+                    return true;
+                }
                 let name = entry.file_name().to_string_lossy().to_lowercase();
-                !(entry.file_type().is_dir() && SKIP_DIRS.contains(&name.as_str()))
+                if SKIP_DIRS.contains(&name.as_str()) {
+                    return false;
+                }
+                // Excluded folders are pruned while descending, so their files
+                // never reach the batch.
+                !crate::scope::is_excluded(excludes, &entry.path().to_string_lossy())
             });
 
         for item in walker {

@@ -127,6 +127,30 @@ export interface IndexSources {
 	initial_scan_done: boolean;
 }
 
+/** One drive on the machine, as the scan settings page sees it. */
+export interface ScanScopeDrive {
+	root: string;
+	/** Whether the drive is inside the scan scope. */
+	included: boolean;
+	files: number;
+	bytes: number;
+}
+
+/** Which drives and folders a scan is allowed to touch. */
+export interface ScanScope {
+	/** Empty means "every local drive except C:". */
+	include_drives: string[];
+	exclude_paths: string[];
+	default_all: boolean;
+	drives: ScanScopeDrive[];
+}
+
+/** The scope after saving, plus what the change removed from the index. */
+export interface ScanScopeResult extends ScanScope {
+	removed: number;
+	roots: string[];
+}
+
 /** Whether the trigram search index covers the current `fs_entries`. */
 export interface SearchIndex {
 	indexed_rows: number;
@@ -414,6 +438,14 @@ export const api = {
 		}),
 
 	sources: () => request<IndexSources>('/index/sources'),
+
+	scanScope: () => request<ScanScope>('/index/scope'),
+
+	saveScanScope: (body: { include_drives: string[]; exclude_paths: string[] }) =>
+		request<ScanScopeResult>('/index/scope', {
+			method: 'PUT',
+			body: JSON.stringify(body)
+		}),
 
 	mapSummary: () => request<FileMap>('/index/map/summary'),
 

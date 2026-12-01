@@ -11,6 +11,7 @@ import Proposal from './modules/Proposal';
 import Projects from './modules/Projects';
 import ScanBanner from './modules/ScanBanner';
 import Search from './modules/Search';
+import Settings from './modules/Settings';
 import Stats from './modules/Stats';
 import Updates from './modules/Updates';
 import { Icon } from './ui/icons';
@@ -136,6 +137,7 @@ export default function App() {
 					)}
 					{page === 'files' && <AllFiles documents={documents} />}
 					{page === 'collect' && <Collector onImported={refresh} />}
+					{page === 'settings' && <Settings />}
 					{page === 'updates' && <Updates />}
 					{page === 'stats' && <Stats stats={stats} documents={documents.length} />}
 				</main>

@@ -1184,6 +1184,71 @@ impl Database {
         Ok(result.rows_affected() as i64)
     }
 
+    /// Drop every row inside one of `paths` — the folders the user excluded on
+    /// the settings page. Matching is case-insensitive: the user types
+    /// `d:\soft`, the index may hold `D:\Soft`.
+    pub async fn purge_excluded(&self, paths: &[String]) -> anyhow::Result<i64> {
+        let mut removed = 0i64;
+        for path in paths {
+            let trimmed = path.trim().trim_end_matches(['\\', '/']);
+            if trimmed.is_empty() {
+                continue;
+            }
+            let lower = trimmed.to_ascii_lowercase();
+            let (_, upper) = prefix_bounds(&lower);
+            let result = sqlx::query("DELETE FROM fs_entries WHERE lower(path) >= ? AND lower(path) < ?")
+                .bind(&lower)
+                .bind(&upper)
+                .execute(&self.pool)
+                .await?;
+            removed += result.rows_affected() as i64;
+        }
+        Ok(removed)
+    }
+
+    /// Files and bytes per drive, read from the folder rollup: one indexed
+    /// lookup on the drive-root rows instead of an aggregation over a million
+    /// entries.
+    pub async fn drive_totals(&self) -> anyhow::Result<Vec<(String, i64, i64)>> {
+        let rows = sqlx::query(
+            "SELECT path, files, bytes FROM fs_folders WHERE parent = '' ORDER BY path",
+        )
+        .fetch_all(&self.pool)
+        .await?;
+        let mut totals = Vec::new();
+        for row in rows {
+            let path: String = row.try_get("path")?;
+            let Some(root) = crate::scope::normalize_drive(&path) else {
+                continue;
+            };
+            let files: i64 = row.try_get("files").unwrap_or(0);
+            let bytes: i64 = row.try_get("bytes").unwrap_or(0);
+            totals.push((root, files, bytes));
+        }
+        if totals.is_empty() {
+            // The rollup has not been built yet (a fresh install, or a scan
+            // still running); count straight from the index instead.
+            let rows = sqlx::query(
+                "SELECT upper(substr(path, 1, 2)) AS drive, COUNT(*) AS files, \
+                 COALESCE(SUM(size), 0) AS bytes FROM fs_entries GROUP BY drive",
+            )
+            .fetch_all(&self.pool)
+            .await?;
+            for row in rows {
+                let drive: String = row.try_get("drive").unwrap_or_default();
+                let Some(root) = crate::scope::normalize_drive(&drive) else {
+                    continue;
+                };
+                totals.push((
+                    root,
+                    row.try_get("files").unwrap_or(0),
+                    row.try_get("bytes").unwrap_or(0),
+                ));
+            }
+        }
+        Ok(totals)
+    }
+
     /// Drop rows that sit in a skipped folder or carry a litter file name.
     ///
     /// The walker never indexes them, but the Everything source sees the whole

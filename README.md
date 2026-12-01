@@ -1,150 +1,238 @@
 # RESA_DMS
 
-**A single-user document archive and file management system for Windows.**
+**سامانهٔ مدیریت و آرشیو اسناد — تک‌کاربره، آفلاین، برای ویندوز**
 
-RESA_DMS is a local desktop application: one window, one SQLite database, no
-login, no server to deploy. It scans the machine, indexes every file, finds
-duplicates and versions, and lets you pull the files you care about into a
-PARA-structured library (`Projects`, `Areas`, `Resources`, `Archive`) that you
-can browse and filter.
+![version](https://img.shields.io/badge/version-1.0.4-4FC9DA)
+![platform](https://img.shields.io/badge/platform-Windows%2010%2F11-4FC9DA)
+![stack](https://img.shields.io/badge/stack-Rust%20%2B%20Tauri%20v2%20%2B%20React%2019-4FC9DA)
+![database](https://img.shields.io/badge/database-SQLite-4FC9DA)
+![license](https://img.shields.io/badge/license-AGPL--3.0-4FC9DA)
 
-> **Status: working prototype.** Scanning, duplicate/version detection, PARA
-> import, the file map and the Persian RTL desktop UI work end to end. Next up:
-> a richer project view, global search, and PostgreSQL as an optional backend.
+RESA_DMS یک برنامهٔ رومیزی ویندوزی است: یک پنجره، یک پایگاه دادهٔ SQLite، بدون ورود و بدون سرور. کل درایوهای سیستم را فهرست‌برداری می‌کند، هر فایل را ایندکس می‌کند، تکراری‌ها و نسخه‌ها را پیدا می‌کند و بعد فایل‌هایی را که ارزش نگه‌داشتن دارند در یک کتابخانهٔ ساخت‌یافته بر اساس **PARA** (`Projects`, `Areas`, `Resources`, `Archive`) جمع می‌کند؛ کتابخانه‌ای که می‌توان آن را مرور و با فیلترهای دقیق جست‌وجو کرد.
 
-## What it does
+![داشبورد RESA_DMS](docs/screenshots/01-dashboard.png)
 
-- **Index** the machine — about 1.2 million files across the local drives of the
-  machine this was built on — from either the built-in walker or
-  [voidtools Everything](https://www.voidtools.com/)'s NTFS index. Everything's
-  engine **ships inside RESA_DMS** (`scripts/fetch-everything.ps1` puts the
-  vendor binaries in `resources/everything/`, the installer bundles them), so a
-  fresh machine needs no separate installation: RESA_DMS starts the engine
-  itself, elevated, seeded to index every local fixed volume except `C:`.
-- **Start by itself.** The first launch indexes every local fixed drive except
-  `C:` in the background; a marker in the database means later launches start
-  instantly.
-- **Search** the whole index from its own module: name text (trigram index, so
-  partial words work), file type, folder, size range, date range, and
-  hash/error state, with a result count, total size and answer time.
-- **Map** where the bytes are: a treemap of drives and folders sized by real
-  bytes, drilled down level by level, plus per-type and per-month breakdowns.
-- **Find** duplicates (identical BLAKE3 hash) and probable versions (same name,
-  different content).
-- **Detect** one project's folders even when its name is spelled differently —
-  Persian, Latin, or a typo (`هتل ثامن` / `samen`) — group the spellings, then
-  gather the files into one folder in the library.
-- **File** the files worth keeping into a PARA library — imports copy, never
-  move, so consolidation stays reversible.
+---
 
-## Index sources
+## فهرست
 
-| Source | When | Notes |
+- [این برنامه چه‌کار می‌کند](#این-برنامه-چه‌کار-می‌کند)
+- [مشخصات فنی در یک نگاه](#مشخصات-فنی-در-یک-نگاه)
+- [ماژول‌ها و امکانات](#ماژول‌ها-و-امکانات)
+- [موتور ایندکس (Everything داخلی)](#موتور-ایندکس-everything-داخلی)
+- [محدودهٔ اسکن و قواعد نادیده‌گرفتن](#محدودهٔ-اسکن-و-قواعد-نادیده‌گرفتن)
+- [گردش کار پیشنهادی](#گردش-کار-پیشنهادی)
+- [معماری](#معماری)
+- [نصب و به‌روزرسانی](#نصب-و-به‌روزرسانی)
+- [ساخت از سورس](#ساخت-از-سورس)
+- [محل نگهداری داده‌ها](#محل-نگهداری-داده‌ها)
+- [API خلاصه](#api-خلاصه)
+- [مجوز و اعتبار](#مجوز-و-اعتبار)
+
+---
+
+## این برنامه چه‌کار می‌کند؟
+
+سازمان‌ها اسنادشان را در ده‌ها پوشه و با ده‌ها املای متفاوت نگه می‌دارند: یک پروژه هم‌زمان `هتل ثامن`، `موسسه ثامن`، `اداری ثامن` و `samen` نام دارد. RESA_DMS این پراکندگی را حل می‌کند:
+
+1. **فهرست‌برداری**: همهٔ درایوهای محلی به‌جز `C:` ایندکس می‌شوند — نام، مسیر، حجم، تاریخ تغییر و اثر انگشت محتوا. روی سیستمی که این برنامه برای آن ساخته شده، **۱٬۱۹۱٬۱۱۲ فایل و ۱٫۸ ترابایت داده در ۱۳۴٬۹۸۰ پوشه** ایندکس شده است و جست‌وجو در همین حجم، در چند صدم ثانیه پاسخ می‌دهد.
+2. **همان‌ندیابی**: با یک نام، همهٔ پوشه‌های مربوط به یک پروژه — فارسی، لاتین، با غلط املایی — پیدا و دسته‌بندی می‌شوند.
+3. **شناسنامهٔ پروژه**: هر پروژه یک سند مشخصات دارد: نام‌ها و نوشتارها، پوشه‌های متعلق به آن، دستهٔ PARA، انواع فایل مجاز و نسخه‌های ثبت‌شده.
+4. **جمع‌آوری کنترل‌شده**: فایل‌های تأییدشده **کپی** می‌شوند (هرگز جابه‌جا یا حذف نمی‌شوند) و پیش از کپی، هر فایل از نظر تکراری‌بودن، نسخهٔ جدید بودن و نوع فایل بررسی می‌شود.
+
+هیچ ورود و رمز عبوری وجود ندارد؛ برنامه برای یک نفر روی یک سیستم طراحی شده است.
+
+---
+
+## مشخصات فنی در یک نگاه
+
+| مشخصه | مقدار |
+|---|---|
+| نوع برنامه | رومیزی ویندوز (پنجرهٔ بومی، بدون مرورگر) |
+| کاربران | تک‌کاربره، روی یک سیستم، کاملاً آفلاین |
+| معماری | هستهٔ Rust + پوستهٔ Tauri v2 + رابط React |
+| پایگاه داده | SQLite تک‌فایل با WAL (`resa-dms.db`) |
+| موتور جست‌وجو | FTS5 با توکن‌ساز trigram (جست‌وجوی بخشی از نام) |
+| موتور ایندکس | Everything نسخهٔ ۱.۴.۱۰۳۲ — همراه برنامه توزیع می‌شود |
+| رابط کاربری | فارسی، راست‌به‌چپ، فونت وزیرمتن داخل نصب‌کننده |
+| سطح دسترسی | اجرا با دسترسی مدیر (یک UAC هنگام باز شدن) |
+| نصب | نصب‌کنندهٔ NSIS (`.exe`) یا MSI |
+| به‌روزرسانی | خودکار و امضاشده از صفحهٔ Releases همین مخزن |
+| مجوز | AGPL-3.0-or-later |
+
+**فهرست امکانات به‌ترتیب ماژول‌ها**
+
+| ماژول | کار |
+|---|---|
+| داشبورد | نمای کلی آرشیو، سهم درایوها، ترکیب نوع فایل، روند ۱۲ ماهه، بزرگ‌ترین فایل‌ها، سلامت موتور |
+| جست‌وجوی فایل | جست‌وجوی سراسری با فیلتر نام، پسوند، پوشه، حجم، تاریخ و وضعیت |
+| نقشه فایل‌ها | درخت پوشه‌ها به‌نسبت حجم واقعی، قابل کلیک تا عمق دلخواه |
+| همان‌ندیابی پروژه‌ها | یافتن همهٔ نوشتارهای یک نام پروژه و کنار هم گذاشتن فایل‌هایش |
+| وضعیت پیشنهادی | پیش‌نویس دسته‌بندی PARA و ساختار پوشه‌ها برای بازبینی، اصلاح و ساخت |
+| پروژه‌ها | شناسنامهٔ پروژه، نوشتارها، پوشه‌ها، انواع فایل مجاز و گزارش جمع‌آوری |
+| کتابخانهٔ اسناد | اسناد ثبت‌شده در کتابخانهٔ PARA |
+| نسخه‌ها و تکراری‌ها | فایل‌های کاملاً یکسان (هش BLAKE3) و نسخه‌های احتمالی یک سند |
+| ایندکس و اسکن | منبع فهرست‌برداری (Everything/پیمایش) و پیشرفت زندهٔ اسکن |
+| تنظیمات اسکن | انتخاب درایوهای اسکن‌شونده و پوشه‌های استثنا |
+| به‌روزرسانی | بررسی، دانلود و نصب نسخهٔ تازه از داخل برنامه |
+| آمار | شمارش فایل‌ها، مسیرهای اسکن و اندازهٔ کتابخانه |
+
+---
+
+## ماژول‌ها و امکانات
+
+### داشبورد
+
+یک نگاه کلی به آرشیو: تعداد فایل‌های ایندکس‌شده، حجم کل، تعداد پوشه‌ها و پروژه‌های ثبت‌شده، نوار سهم هر درایو (قابل کلیک؛ به همان درایو در نقشه می‌رود)، ترکیب نوع فایل‌ها، پرونده‌های بزرگ و نوار سلامت موتور ایندکس. اگر اسکن اولیه نیمه‌کاره مانده باشد، همان‌جا هشدار می‌دهد.
+
+### جست‌وجوی فایل
+
+جست‌وجوی سراسری بین کل ایندکس با:
+
+- متن نام فایل (روی ایندکس trigram، پس بخشی از کلمه هم کار می‌کند)،
+- پسوند (PDF، Word، Excel، PowerPoint، AutoCAD، تصویر، فشرده و…)،
+- پوشهٔ شروع، بازهٔ حجم، بازهٔ تاریخ و وضعیت اثر انگشت/خطا،
+- شمارش نتایج، حجم کل نتایج و زمان پاسخ؛
+- فهرست «پوشه‌های هم‌نام» برای رسیدن سریع به پوشه‌های مرتبط.
+
+![جست‌وجوی فایل](docs/screenshots/03-search.png)
+
+### نقشهٔ فایل‌ها
+
+حجم هر پوشه به‌نسبت حجم واقعی روی دیسک نشان داده می‌شود و با کلیک روی هر پوشه داخل آن می‌روید؛ در هر سطح، نوار سهم، جدول فرز‌پذیر زیرپوشه‌ها و فایل‌های بزرگ همان پوشه دیده می‌شوند. نمودار روی یک جدول «رول‌آپ» پوشه‌ها سوار است، بنابراین حتی با یک‌میلیون فایل هم لحظه‌ای باز می‌شود.
+
+![نقشهٔ فایل‌ها](docs/screenshots/02-filemap.png)
+
+### همان‌ندیابی پروژه‌ها
+
+یک نام پروژه را می‌نویسید و برنامه همهٔ پوشه‌های مربوط به آن را پیدا می‌کند — حتی وقتی املاها متفاوت‌اند. دو لایهٔ تطبیق وجود دارد:
+
+- **نرمال‌سازی**: `ي`→`ی`، `ك`→`ک`، حذف اعراب و ارقام و یکسان‌سازی بزرگی/کوچکی حروف.
+- **اسکلت همخوان‌ها**: `ثامن` و `samen` هر دو به `smn` می‌رسند؛ این تنها پلی است که بین فارسی و لاتین زده می‌شود، چون فارسی واکه‌های کوتاه را نمی‌نویسد.
+
+هر نتیجه برچسب می‌خورد: **املای یکسان**، **غلط املایی نزدیک**، **نوشتار لاتین** یا **نام مرتبط، متفاوت**. فقط دو دستهٔ اول پیش‌تیک می‌خورند؛ تطبیق اسکلتی همیشه فقط یک *پیشنهاد* است و هیچ‌وقت خودکار ادغام نمی‌شود. با تأیید شما، فایل‌های پوشه‌های انتخاب‌شده در `library/<Bucket>/<Project>/` جمع می‌شوند.
+
+![همان‌ندیابی پروژه‌ها](docs/screenshots/04-consolidate.png)
+
+### وضعیت پیشنهادی
+
+پیش از ساختن پروژه‌ها، برنامه یک **پیش‌نویس قابل بازبینی** می‌سازد: پروژه‌های پیشنهادی، دستهٔ PARA هر کدام، پوشه‌های پیشنهادی و میزان اطمینان هر پیشنهاد. می‌توانید پیشنهاد بسازید، تیک‌ها را اصلاح کنید، پیشنهادهای نادرست را حذف کنید و بعد با خیال راحت «بساز» را بزنید.
+
+![وضعیت پیشنهادی](docs/screenshots/11-proposal.png)
+
+### پروژه‌ها
+
+هر پروژه یک شناسنامهٔ کامل دارد: نام و همهٔ نوشتارها، دستهٔ PARA، پوشه‌های متعلق به پروژه (با نقش اختیاری مثل «قراردادها» یا «نقشه‌ها») و انواع فایل مجاز. پروژه را می‌توان از صفر ساخت یا از نتیجهٔ همان‌ندیابی ساخت؛ همه‌چیز در SQLite می‌ماند و هر زمان قابل خواندن و ویرایش است.
+
+پیش از ورود هر فایل، **هویت نسخهٔ** آن محاسبه می‌شود (نام فایل بعد از حذف نشانه‌های نسخه مثل `نسخه ۳`، `نهایی`، `v2`، `(2)`، `کپی`) و با فایل‌های ثبت‌شده مقایسه می‌شود:
+
+| حکم | معنا |
+|---|---|
+| `new` | نخستین بار است که این سند در پروژه دیده می‌شود |
+| `unchanged` | دقیقاً همین فایل قبلاً ثبت شده است |
+| `duplicate` | محتوای یکسان، ولی با نامی دیگر |
+| `modified` | همان سند با محتوای متفاوت ← شمارهٔ نسخهٔ بعدی |
+| `near-duplicate` | نام شبیه (فارسی/لاتین) یا پسوند دیگر |
+
+![پروژه‌ها](docs/screenshots/07-projects.png)
+
+### کتابخانهٔ اسناد و PARA
+
+فایل‌هایی که تأیید می‌کنید در `library/Projects/<پروژه>/`، `library/Areas/…`، `library/Resources/…` یا `library/Archive/…` کپی می‌شوند. نسخهٔ اصلی هرگز جابه‌جا یا حذف نمی‌شود، پس همیشه می‌توانید به عقب برگردید. هر کپی با هش، حجم و زمان ثبت می‌شود تا اجرای بعدی همان فایل را دوباره وارد نکند.
+
+### نسخه‌ها و تکراری‌ها
+
+فایل‌های با هش یکسان (تکراری قطعی) و نسخه‌های احتمالی یک سند (نام یکسان، محتوای متفاوت) گروه‌بندی می‌شوند، مرتب بر اساس حجم قابل آزادسازی — برای اینکه بدانید پاک‌کردن تکراری‌ها چقدر فضا آزاد می‌کند.
+
+![نسخه‌ها و تکراری‌ها](docs/screenshots/09-groups.png)
+
+### ایندکس و اسکن
+
+انتخاب منبع فهرست‌برداری و تماشای زندهٔ پیشرفت اسکن: تعداد فایل‌های دیده‌شده، ثبت‌شده، اثر انگشت‌های محاسبه‌شده و خطاها. اسکن **فقط می‌خواند**؛ هیچ فایلی جابه‌جا یا حذف نمی‌شود.
+
+| منبع | چه‌وقت | توضیح |
 |---|---|---|
-| `everything` | An Everything engine answers (ours or the user's) | Fastest by far; needs administrative rights (or the Everything service) to track files created since its last rebuild |
-| `walk` | Always available | Our own traversal; slower, but needs nothing installed |
-| `auto` | Default | Prefers Everything, falls back to the walker |
+| `everything` | وقتی موتور Everything در دسترس است | بسیار سریع‌تر؛ از ایندکس زندهٔ NTFS استفاده می‌کند |
+| `walk` | همیشه | پیمایش مستقیم پوشه‌ها؛ کندتر، ولی به هیچ نصبی نیاز ندارد |
+| `auto` | پیش‌فرض | اول Everything، در نبود آن پیمایش مستقیم |
 
-`GET /index/sources` reports what is available, the Everything version, how many
-items it knows about, and whether its index is live. The Collector module shows
-the same line, so it is obvious which source produced the current index.
+![ایندکس و اسکن](docs/screenshots/06-collect.png)
 
-### The bundled index engine
+### تنظیمات اسکن
 
-RESA_DMS ships Everything's portable engine in `resources/everything/`
-(`Everything.exe` + `Everything64.dll`, MIT licensed, copied verbatim). At
-startup, if nothing answers on Everything's IPC, the app starts that copy in the
-background with its own settings and database under `data/everything/`, seeded
-to index `D:`–`Z:` and to leave `C:` out — the system drive would cost a master
-file table read and millions of rows RESA_DMS never imports.
+محدودهٔ اسکن کامل قابل تنظیم است:
 
-The engine inherits RESA_DMS' elevation (the app's manifest requests
-administrator rights, one UAC prompt at launch), which is what keeps the index
-**live** rather than a stale snapshot; `run_as_admin=1` in the seeded settings
-asks for the same when Everything is started by other means. If a user's own
-Everything is already running, RESA_DMS uses it and says so instead of starting
-a second engine.
+- **درایوها**: به‌صورت پیش‌فرض همهٔ درایوهای محلی به‌جز `C:` روشن‌اند (درایو سیستم هیچ‌وقت ایندکس نمی‌شود). هر درایوی را نخواهید، خاموش کنید.
+- **پوشه‌های استثنا**: می‌توانید داخل یک درایو فعال، پوشه‌های خاصی را نادیده بگیرید — مثلاً `D:\soft` برای نرم‌افزارها. پوشهٔ استثناشده و همهٔ زیرپوشه‌هایش هرگز ایندکس نمی‌شوند.
 
-Our engine runs from a copy staged next to its database
-(`data/everything/Everything.exe`, refreshed when the shipped build changes), so
-the files the installer wrote are never locked or written to — that keeps an
-install under `Program Files` working and lets a development build be rebuilt
-while an engine is running.
+با ذخیرهٔ تنظیمات، ردیف‌های خارج از محدوده **همان لحظه** از ایندکس حذف و نقشه و آمار بازسازی می‌شوند تا اعداد با آنچه می‌بینید یکی باشد. محدوده در پایگاه داده ذخیره می‌شود و بعد از بستن و باز کردن برنامه هم می‌ماند.
 
-Both sources apply the same skip rule — version-control, package-manager and
-temporary folders (`node_modules`, `.git`, `Temp`, …) are never indexed, and an
-existing index is purged against that rule, so switching sources cannot change
-what the catalogue contains.
+![تنظیمات اسکن](docs/screenshots/05-settings.png)
 
-## Project consolidation («همان‌ندیابی پروژه‌ها»)
+### به‌روزرسانی
 
-One project is rarely filed under one spelling: the same job appears as
-`هتل ثامن`, `موسسه ثامن`, `اداری ثامن`, `samen` — sometimes with a typo. The
-**همان‌ندیابی پروژه‌ها** module finds those folders and turns them into one
-project, without ever merging on its own:
+برنامه نسخهٔ نصب‌شده و نسخهٔ قابل دریافت را نشان می‌دهد، فایل `latest.json` را از Releases می‌خواند و نصب‌کنندهٔ **امضاشده** را دانلود و نصب می‌کند. چون مخزن عمومی است، هیچ توکنی لازم نیست.
 
-- Type a bare project name, Persian or Latin. Matching has two layers: a
-  normalisation pass (`ي`→`ی`, `ك`→`ک`, no diacritics, no digits, lower-case)
-  and a consonant *skeleton* — `ثامن` and `samen` both reduce to `smn`. The
-  skeleton is the only bridge between the two scripts, because Persian leaves
-  short vowels unwritten.
-- Every hit is labelled by how it is written: **املای یکسان** (exact), **غلط
-  املایی نزدیک** (a one-letter typo), **نوشتار لاتین** (`samen`) or **نام
-  مرتبط، متفاوت** (`سیمان` — same script, different word). Only the first two
-  are pre-ticked: a skeleton match is a *candidate*, never a merge.
-- Grouping is per phrase, so `هتل ثامن` and `اداری ثامن` stay separate projects
-  until you tick them together.
-- Confirming a project stores its name variants and folders. «جمع‌آوری در
-  کتابخانه» then **copies** every file under those folders into
-  `library/<Bucket>/<Project>/` (originals untouched) and records each copy, so
-  a second run skips what is already there. A dry run reports the size first.
+![به‌روزرسانی](docs/screenshots/08-updates.png)
 
-API: `GET /projects/candidates?q=ثامن`, `GET`/`POST /projects`,
-`DELETE /projects/{id}`, `POST /projects/{id}/gather`.
+### آمار
 
-## Defining a project («پروژه‌ها»)
+شمارش کل فایل‌های ایندکس‌شده، تعداد اسناد کتابخانه، مسیرهای اسکن ثبت‌شده و تعداد پروژه‌ها.
 
-Every project carries its own شناسنامه: a spec document, the PARA bucket it
-belongs to, the spellings of its name, the folders it owns (each with an
-optional role) and the file types it accepts. A project can be created from
-همان‌ندیابی results or from scratch in the three-step wizard, and the whole
-record is kept in SQLite, so the spec can be read back and edited at any time.
+![آمار](docs/screenshots/10-stats.png)
 
-Nothing enters a project by accident. Before a file is copied in, its **version
-identity** is computed — the file name with every version marker stripped
-(`نسخه ۳`, `نهایی`, `v2`, `(2)`, `کپی`, …) — and compared with what is already
-registered under that document name in the project:
+---
 
-| Verdict | Meaning |
-| --- | --- |
-| `new` | first time the project sees this document |
-| `unchanged` | the exact file is already registered |
-| `duplicate` | same content as a registered file, under another spelling |
-| `modified` | same document, different content → the next version number |
-| `near-duplicate` | look-alike name (Persian/Latin skeletons) or another extension |
+## موتور ایندکس (Everything داخلی)
 
-The review sheet shows the verdict for every candidate file before anything is
-copied; already-registered, duplicate and rejected-type rows cannot be ticked.
-Accepted files are copied into `library/<Bucket>/<Project>/`, numbered, and
-remembered with their hash, size and timestamp, so the next run recognises them.
+سرعت ایندکس‌کردن از موتور [voidtools Everything](https://www.voidtools.com/) می‌آید و **این موتور داخل خود برنامه توزیع می‌شود**؛ روی سیستم مقصد به هیچ نصب جداگانه‌ای نیاز نیست. اسکریپت `scripts/fetch-everything.ps1` باینری‌های فروشنده را در `resources/everything/` می‌گذارد و نصب‌کننده آن‌ها را همراه می‌برد.
 
-API: `GET`/`PATCH /projects/{id}`, `POST /projects/{id}/folders`,
-`GET`/`POST /projects/{id}/files` (`action: check | accept | forget`).
+- در شروع، اگر هیچ موتور Everything پاسخی ندهد، برنامه نسخهٔ همراه خود را در پس‌زمینه اجرا می‌کند با تنظیمات و پایگاه دادهٔ اختصاصی زیر `data/everything/`، تنظیم‌شده برای ایندکس درایوهای محلی به‌جز `C:`.
+- موتور از دسترسی مدیر برنامه ارث می‌برد (مانیفست برنامه هنگام اجرا یک UAC می‌خواهد)، و همین باعث می‌شود ایندکس آن **زنده** باشد، نه یک عکس لحظه‌ای قدیمی.
+- اگر Everything خودِ کاربر در حال اجرا باشد، برنامه از همان استفاده می‌کند و موتور دومی بالا نمی‌آورد.
+- موتور از یک کپی کنار پایگاه دادهٔ خودش اجرا می‌شود، پس فایل‌های نصب‌شده در `Program Files` هرگز قفل یا بازنویسی نمی‌شوند.
 
-## Architecture
+هر دو منبع (Everything و پیمایش) یک قاعدهٔ واحد برای نادیده‌گرفتن دارند: پوشه‌های مدیریت نسخه، پکیج‌منیجرها و پوشه‌های موقت (`node_modules`، `.git`، `Temp`، `Program Files`، …) هیچ‌وقت ایندکس نمی‌شوند و ایندکس قبلی هم با همین قاعده پاک‌سازی می‌شود؛ بنابراین تغییر منبع، محتوای فهرست را عوض نمی‌کند.
+
+---
+
+## محدودهٔ اسکن و قواعد نادیده‌گرفتن
+
+سه لایهٔ جدا روی هم اعمال می‌شوند:
+
+1. **نادیده‌گرفتن خودکار**: `C:` و پوشه‌های سیستمی/موقت همیشه کنار گذاشته می‌شوند.
+2. **انتخاب درایوها**: در صفحهٔ «تنظیمات اسکن» هر درایو را می‌توان روشن یا خاموش کرد.
+3. **استثنای پوشه‌ها**: هر پوشه‌ای داخل یک درایو فعال را می‌توان استثنا کرد؛ مقایسهٔ مسیر بدون حساسیت به بزرگی/کوچکی حروف و با احترام به مرز پوشه انجام می‌شود (پس `D:\soft` پوشهٔ `D:\software` را حذف نمی‌کند).
+
+اسکن دستی یک مسیرِ استثناشده هم رد می‌شود، تا قاعده‌ها قابل دورزدن نباشند.
+
+---
+
+## گردش کار پیشنهادی
+
+1. **ایندکس اولیه** خودکار در نخستین اجرا انجام می‌شود (درایوهای انتخاب‌شده، به‌جز `C:`).
+2. در **تنظیمات اسکن** مطمئن شوید محدودهٔ اسکن درست است.
+3. در **همان‌ندیابی** نام پروژه را بنویسید و پوشه‌های درست را تیک بزنید.
+4. پروژه را با **شناسنامه** ثبت کنید (دستهٔ PARA، انواع فایل مجاز، نقش پوشه‌ها).
+5. فایل‌های پیشنهادی را بازبینی کنید — تکراری‌ها و نسخه‌ها مشخص‌اند — و تأییدشده‌ها را وارد **کتابخانه** کنید.
+6. برای نظم کلی، **وضعیت پیشنهادی** را بسازید، اصلاح کنید و پروژه‌های تأییدشده را یک‌جا ایجاد کنید.
+
+---
+
+## معماری
 
 ```mermaid
 flowchart LR
-    subgraph Desktop["RESA_DMS desktop · Tauri v2"]
-        UI[React UI<br/>Persian / RTL]
+    subgraph Desktop["پوستهٔ رومیزی · Tauri v2"]
+        UI["رابط React<br/>فارسی و راست‌به‌چپ"]
     end
-    subgraph Core["Core server · resa-dms-server"]
-        API[REST API<br/>index · library · documents]
-        IDX[Scanner<br/>duplicates · versions]
+    subgraph Core["هستهٔ سرور · resa-dms-server"]
+        API["REST API<br/>index · library · projects"]
+        IDX["اسکنر<br/>تکراری‌ها · نسخه‌ها"]
     end
-    DB[(SQLite<br/>data/resa-dms.db)]
-    LIB[(Library<br/>library/PARA/…)]
-    FS[(Local disks)]
+    DB[("SQLite<br/>resa-dms.db")]
+    LIB[("کتابخانه<br/>library/PARA/…")]
+    FS[("دیسک‌های محلی")]
 
     UI --> API
     API --> IDX
@@ -153,131 +241,97 @@ flowchart LR
     API --> LIB
 ```
 
-| Layer | Directory | Responsibility |
+هستهٔ سرور داخل همان پردازش پنجره روی `127.0.0.1:8080` بالا می‌آید؛ هیچ سرویس جدا و هیچ مرورگری در کار نیست.
+
+| لایه | مسیر | مسئولیت |
 |---|---|---|
-| **Core server** | `crates/resa-dms-server` | System of record: documents, metadata, versioning, permissions, audit, retention, search. Only layer that touches storage. |
-| **Storage abstraction** | `crates/resa-dms-storage` | `StorageProvider` trait with pluggable backends (local FS today; S3, SMB planned). |
-| **Workflow engine** | `crates/resa-dms-workflow` | Stores and executes user-defined flows (JSON graphs) with per-execution logging. |
-| **Shared types** | `crates/resa-dms-common` | Types that cross service boundaries. |
-| **Frontend** | `frontend/` | React + Vite app rendered inside the native Tauri window. |
-| **Desktop shell** | `frontend/src-tauri` | Tauri v2 window; starts the core server in-process on `127.0.0.1:8080`. |
+| هستهٔ سرور | `crates/resa-dms-server` | منبع حقیقت: اسناد، فراداده، نسخه‌بندی، دسترس‌پذیری، نگهداشت، جست‌وجو، ایندکس |
+| انتزاع ذخیره‌سازی | `crates/resa-dms-storage` | ترِیت `StorageProvider` با بک‌اندهای جایگزین‌شدنی (فعلاً فایل‌سیستم محلی؛ S3/SMB در آینده) |
+| موتور گردش‌کار | `crates/resa-dms-workflow` | نگهداری و اجرای فلوی تعریف‌شدهٔ کاربر با ثبت هر اجرا |
+| انواع مشترک | `crates/resa-dms-common` | انواعی که بین سرویس‌ها ردوبدل می‌شوند |
+| رابط کاربری | `frontend/` | برنامهٔ React + Vite که داخل پنجرهٔ بومی Tauri رندر می‌شود |
+| پوستهٔ رومیزی | `frontend/src-tauri` | پنجرهٔ Tauri v2 و راه‌اندازی هستهٔ سرور در همان پردازش |
 
-## Development
+---
 
-Prerequisites: Rust (stable) and Node.js ≥ 22. No database server needed —
-metadata lives in a single SQLite file.
+## نصب و به‌روزرسانی
 
-### Windows desktop app
+۱. از صفحهٔ [Releases](https://github.com/RESA100x/RESA_DMS/releases/latest) فایل نصب را بگیرید:
 
-The primary way to run RESA_DMS is the native Windows window, which starts the
-core API server in-process — no browser and no separate server process.
+- **NSIS (پیشنهادی)**: `RESA_DMS_x.y.z_x64-setup.exe`
+- **MSI**: `RESA_DMS_x.y.z_x64_en-US.msi`
+
+۲. نصب را اجرا کنید. برنامه با دسترسی مدیر اجرا می‌شود (یک تأیید UAC هنگام باز شدن) چون باید همهٔ درایوها را بخواند و موتور ایندکس را بالا بیاورد.
+
+۳. از این پس، صفحهٔ **به‌روزرسانی** نسخهٔ تازه را پیدا می‌کند، دانلود می‌کند و پس از نصب برنامه را دوباره باز می‌کند. بستهٔ به‌روزرسانی با یک کلید minisign امضا می‌شود و کلید عمومی داخل برنامه است؛ به همین دلیل فقط بسته‌های امضاشدهٔ همین مخزن پذیرفته می‌شوند.
+
+---
+
+## ساخت از سورس
+
+پیش‌نیازها: Rust (stable)، Node.js نسخهٔ ۲۲ یا بالاتر. هیچ سرور پایگاه داده‌ای لازم نیست.
 
 ```powershell
-# once per checkout: vendor binaries the installer bundles (engine + SDK)
+# یک‌بار برای هر checkout: باینری‌های موتور ایندکس را کنار پروژه بگذارید
 powershell -ExecutionPolicy Bypass -File scripts/fetch-everything.ps1
 
 cd frontend
 npm install
-npm run tauri dev      # dev window with hot reload
-npm run tauri build    # MSI / NSIS installer in src-tauri/target/release/bundle
+npm run tauri dev                    # پنجرهٔ توسعه با hot reload
+npm run tauri build                  # نسخهٔ نهایی + نصب‌کنندهٔ MSI/NSIS
+npm run tauri build -- --no-bundle   # فقط پنجرهٔ مستقل، بدون ساخت نصب‌کننده
 ```
 
-Two build flavours exist and they behave differently in one important way: a
-plain `cargo build` (or `cargo run`) produces a **development** binary whose
-window loads the UI from the Vite dev server, so it only works while
-`npm run dev` is running and shows `localhost refused to connect` otherwise. A
-binary built through the Tauri CLI has the UI **embedded** and needs no Node,
-no dev server and no network at all:
+**همیشه نسخهٔ release بسازید.** یک باینری که با `cargo build` ساخته شود، رابط را از سرور توسعهٔ Vite می‌خواند و بدون اجرای `npm run dev` صفحهٔ «localhost refused to connect» را نشان می‌دهد؛ ساخت با `npm run tauri build` رابط را داخل باینری جاسازی می‌کند و به Node و شبکه نیازی ندارد.
 
-```powershell
-cd frontend
-npm run tauri build -- --no-bundle           # standalone window, optimised (use this)
-npm run tauri build                          # release + MSI/NSIS installer
-npm run tauri build -- --debug --no-bundle   # debug window, keeps debug logs
-```
+ساخت **debug** برای استفادهٔ روزمره مناسب نیست: SQLite همراه آن بدون بهینه‌سازی کامپایل می‌شود و یک پرس‌وجوی زیرثانیه‌ای روی ایندکس یک‌میلیون‌فایلی را به چند ده ثانیه می‌رساند.
 
-Build **release** for everyday use. A debug build compiles the bundled SQLite
-without optimisation, which turns a sub-second query over the million-row index
-into ten seconds — the whole app feels broken while it is only unoptimised.
-
-The build warns (but does not fail) when `resources/everything/Everything.exe`
-is missing: the app then indexes by walking folders instead of using
-Everything's live NTFS index.
-
-Where the data lives (the shell resolves this before starting the server, so
-starting the app from a shortcut cannot create a second, empty index):
-
-| What | Where | Override |
-|---|---|---|
-| Metadata database | `<checkout>/data/resa-dms.db`, or `%LOCALAPPDATA%\RESA_DMS\data\resa-dms.db` when installed | `RESA_DMS_DATABASE_URL` |
-| PARA library | `<checkout>/library`, or `%LOCALAPPDATA%\RESA_DMS\library` | `RESA_DMS_LIBRARY_ROOT` |
-| Everything engine + SDK | `resources/everything/` (bundled by the installer), next to the executable, or `%ProgramFiles%\Everything` | `RESA_DMS_EVERYTHING_EXE`, `RESA_DMS_EVERYTHING_DLL` |
-| Everything settings/database | `<data dir>/everything/` | `RESA_DMS_DATABASE_URL` (its parent folder) |
-| API address | `127.0.0.1:8080` | `RESA_DMS_SERVER_ADDR` |
-| Process log (`info` by default) | `<data dir>/logs/resa-dms.log`, rotated to `.log.1` at 4 MB | `RUST_LOG` sets the level |
-
-The file map is served from a folder rollup that a scan rebuilds when it
-finishes; `POST /index/map/rebuild` refreshes it on demand (see
-`docs/architecture.md` for the map endpoints).
-
-### Services separately
-
-```powershell
-# Core server only (http://127.0.0.1:8080/healthz)
-cargo run -p resa-dms-server
-
-# Frontend in a browser (http://localhost:5173) — for quick UI work
-cd frontend && npm install && npm run dev
-```
-
-Before pushing:
+پیش از ارسال تغییرات:
 
 ```powershell
 cargo fmt --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace
 cd frontend; npm run build
 ```
 
-## Updates («به‌روزرسانی»)
+---
 
-The installed app updates itself from the «به‌روزرسانی» page: it reads a
-`latest.json` manifest, compares it with the running version, and downloads and
-installs the signed installer, then restarts. Nothing needs to be re-entered on
-each launch — the manifest URL and an optional access token live in
-`update.json` in the app's data folder.
+## محل نگهداری داده‌ها
 
-| Setting | Default | Notes |
+| چه چیزی | کجا | بازنویسی با متغیر محیطی |
 |---|---|---|
-| Manifest URL | `https://github.com/RESA100x/RESA_DMS/releases/latest/download/latest.json` | Editable on the page, or `RESA_DMS_UPDATE_ENDPOINT` |
-| Access token | none | Only needed for a private repository; `RESA_DMS_UPDATE_TOKEN` |
-
-Updates are verified with a minisign keypair. The **public** key is baked into
-`frontend/src-tauri/tauri.conf.json` (`plugins.updater.pubkey`); the **private**
-key stays on the release machine and must never be committed. Generate it once:
-
-```powershell
-cd frontend
-npx tauri signer generate -w "$env:USERPROFILE\.tauri\resa.key"
-```
-
-To publish a release, bump the version in `Cargo.toml`, `frontend/package.json`
-and `frontend/src-tauri/tauri.conf.json`, then build with the signing key set:
-
-```powershell
-cd frontend
-$env:TAURI_SIGNING_PRIVATE_KEY = "$env:USERPROFILE\.tauri\resa.key"
-$env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = ""   # only if the key has a password
-npm run tauri build
-```
-
-This writes `target/release/bundle/nsis/*.exe`, `msi/*.msi`, and the updater
-artifacts (`latest.json` + `.sig`). Create a GitHub Release tagged `vX.Y.Z` and
-upload the NSIS installer, `latest.json` and its `.sig` as assets; the app's
-default manifest URL points at `releases/latest`.
-
-## License
-
-[AGPL-3.0-or-later](LICENSE) — RESA_DMS is and stays open source, including when offered as a hosted service.
+| پایگاه دادهٔ فراداده | کنار پروژه: `<checkout>/data/resa-dms.db` — نسخهٔ نصب‌شده: `%LOCALAPPDATA%\RESA_DMS\data\resa-dms.db` | `RESA_DMS_DATABASE_URL` |
+| کتابخانهٔ PARA | `<checkout>/library` یا `%LOCALAPPDATA%\RESA_DMS\library` | `RESA_DMS_LIBRARY_ROOT` |
+| موتور و SDK ایندکس | `resources/everything/` (نصب‌کننده همراه می‌برد)، کنار فایل اجرایی، یا `%ProgramFiles%\Everything` | `RESA_DMS_EVERYTHING_EXE`، `RESA_DMS_EVERYTHING_DLL` |
+| تنظیمات و پایگاه دادهٔ Everything | `<پوشهٔ داده>/everything/` | — |
+| آدرس API | `127.0.0.1:8080` | `RESA_DMS_SERVER_ADDR` |
+| گزارش فرایند (سطح `info`) | `<پوشهٔ داده>/logs/resa-dms.log`، در ۴ مگابایت به `.log.1` می‌چرخد | `RUST_LOG` |
+| تنظیمات اسکن | جدول `settings` در همان پایگاه داده (کلید `scan_scope`) | — |
 
 ---
 
-Based on [Strata](https://github.com/firn-labs/strata) by Firn Labs, maintained as RESA_DMS.
+## API خلاصه
+
+هسته روی `http://127.0.0.1:8080` سرو می‌شود و همهٔ درخواست‌ها سرایند `x-resa-dms-user` را می‌خواهند.
+
+| گروه | مسیرها |
+|---|---|
+| سلامت | `GET /healthz` |
+| اسناد | `GET|POST /documents`، `POST /documents/{id}/status`، `PUT /documents/{id}/classification`، `PUT /documents/{id}/retention` |
+| پرونده‌ها | `GET|POST /dossiers`، `PUT /dossiers/{id}/acl`، `POST|DELETE /dossiers/{id}/entries` |
+| سیاست و نگهداشت | `GET|PUT /policy/status`، `GET|PUT /policy/placement`، `GET|PUT /retention/plan`، `POST /retention/sweep` |
+| جست‌وجو | `GET /search`، `GET /search/folders`، `GET /search/timeline`، `GET /refs/{reference}` |
+| ایندکس | `POST /index/scan`، `GET /index/scan/current`، `GET /index/jobs/{id}`، `GET /index/entries`، `GET /index/files`، `POST /index/files/reindex`، `GET /index/stats`، `GET /index/sources` |
+| محدودهٔ اسکن | `GET|PUT /index/scope` |
+| نقشه | `GET /index/map/summary`، `GET /index/map/children`، `POST /index/map/rebuild` |
+| گروه‌ها | `GET /index/groups` |
+| کتابخانه | `POST /library/import` |
+| پروژه‌ها | `GET|POST /projects`، `GET /projects/candidates`، `GET|PATCH|DELETE /projects/{id}`، `POST /projects/{id}/folders`، `POST /projects/{id}/gather`، `GET|POST /projects/{id}/files` |
+| وضعیت پیشنهادی | `GET|PATCH|DELETE /projects/proposal`، `POST /projects/proposal/build`، `POST /projects/proposal/commit` |
+
+---
+
+## مجوز و اعتبار
+
+[AGPL-3.0-or-later](LICENSE) — RESA_DMS متن‌باز است و می‌ماند، حتی وقتی به‌صورت سرویس میزبانی‌شده ارائه شود.
+
+این پروژه بر پایهٔ [Strata](https://github.com/firn-labs/strata) ساختهٔ Firn Labs است و با نام RESA_DMS نگهداری می‌شود.

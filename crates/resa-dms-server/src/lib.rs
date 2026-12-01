@@ -57,6 +57,7 @@ mod policy;
 mod proposal;
 mod projects;
 mod retention;
+mod scope;
 mod search;
 
 pub use crypto::OperatorKey;
@@ -336,6 +337,7 @@ pub fn app(state: std::sync::Arc<AppState>) -> Router {
         .route("/index/files/reindex", post(index::reindex))
         .route("/index/stats", get(index::stats))
         .route("/index/sources", get(index::sources))
+        .route("/index/scope", get(scope::show).put(scope::replace))
         .route("/index/map/summary", get(maps::summary))
         .route("/index/map/children", get(maps::children))
         .route("/index/map/rebuild", post(maps::rebuild))
@@ -590,7 +592,10 @@ async fn startup_work(
         return;
     }
 
-    let roots = user_drives();
+    // The settings page can drop drives and exclude folders; the first-run
+    // sweep obeys exactly that scope.
+    let scope = scope::ScanScope::load(&db).await;
+    let roots = scope.roots();
     if roots.is_empty() {
         tracing::warn!("no mounted drives to index");
         return;

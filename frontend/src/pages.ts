@@ -11,6 +11,7 @@ export type PageId =
 	| 'files'
 	| 'collect'
 	| 'updates'
+	| 'settings'
 	| 'stats';
 
 export interface PageDef {
@@ -107,6 +108,14 @@ export const PAGES: PageDef[] = [
 		group: 'سیستم',
 		hint: 'نسخهٔ فعلی و نسخهٔ قابل دریافت را ببینید و برنامه را از داخل خودش به‌روز کنید',
 		detail: 'نسخهٔ تازه را بررسی، دانلود و نصب کن.'
+	},
+	{
+		id: 'settings',
+		label: 'تنظیمات اسکن',
+		icon: 'gear',
+		group: 'سیستم',
+		hint: 'انتخاب درایوهایی که اسکن می‌شوند و پوشه‌هایی که باید نادیده گرفته شوند',
+		detail: 'محدودهٔ اسکن را تعیین کن: کدام درایوها و کدام پوشه‌ها نه.'
 	},
 	{
 		id: 'stats',
