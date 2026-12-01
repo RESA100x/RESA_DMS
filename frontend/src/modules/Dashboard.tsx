@@ -77,7 +77,9 @@ export default function Dashboard({
 		};
 	}, []);
 
-	const totalFiles = summary?.total_files ?? stats?.entries ?? 0;
+	// `stats.entries` is the live row count; the rollup can lag behind it, so
+	// the headline number follows the index rather than the cached map.
+	const totalFiles = stats?.entries ?? summary?.total_files ?? 0;
 	const totalBytes = summary?.total_bytes ?? 0;
 	const folders = summary?.rollup.folders ?? 0;
 	const engine = sources?.everything;
@@ -413,6 +415,22 @@ export default function Dashboard({
 				<div className="notice notice--live">
 					<Icon name="refresh" size={15} />
 					اسکن اولیه در جریان است؛ «ایندکس و اسکن» را ببین.
+				</div>
+			)}
+
+			{sources && !sources.initial_scan_done && sources.scan?.state !== 'running' && (
+				<div className="notice notice--warning notice--row">
+					<Icon name="warning" size={15} />
+					<span>
+						ایندکس هنوز کامل نشده است؛ عددها ممکن است کمتر از واقعیت باشند. اسکن را از
+						«ایندکس و اسکن» ادامه بده.
+					</span>
+					<button
+						className="button button--sm"
+						onClick={() => onOpen('collect')}
+					>
+						رفتن به اسکن
+					</button>
 				</div>
 			)}
 

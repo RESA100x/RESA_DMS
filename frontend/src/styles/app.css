@@ -3838,3 +3838,15 @@ select {
 .list__item--head .list__name.link:hover {
 	color: var(--color-primary-active);
 }
+
+.notice--row {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+}
+
+.notice--row > span {
+	flex: 1;
+	min-width: 200px;
+}

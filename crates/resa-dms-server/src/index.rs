@@ -525,11 +525,19 @@ pub async fn sources(
         .values()
         .find(|job| job.state == "running")
         .cloned();
+    // Whether the very first full scan ever finished. A scan that was
+    // interrupted (the app closed mid-index) leaves this false, and the shell
+    // retries it on the next launch.
+    let initial_scan_done = match state.db_handle() {
+        Some(db) => db.flag(crate::persist::INITIAL_SCAN_KEY).await,
+        None => false,
+    };
     Ok(Json(serde_json::json!({
         "everything": everything,
         "default": if everything.available { "everything" } else { "walk" },
         "search_index": search,
         "scan": running,
+        "initial_scan_done": initial_scan_done,
     })))
 }
 

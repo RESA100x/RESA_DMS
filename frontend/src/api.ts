@@ -123,6 +123,8 @@ export interface IndexSources {
 	search_index: SearchIndex | null;
 	/** The scan currently running, if one is. */
 	scan: ScanJob | null;
+	/** Whether the first full scan ever finished (false means partial index). */
+	initial_scan_done: boolean;
 }
 
 /** Whether the trigram search index covers the current `fs_entries`. */

@@ -599,8 +599,39 @@ async fn startup_work(
     tracing::info!(?roots, "starting the initial index scan");
     match index::start_scan(&state, roots, None, true).await {
         Ok(job) => {
-            let _ = db.set_flag(persist::INITIAL_SCAN_KEY, true).await;
             tracing::info!(job = %job.id, "initial index scan started");
+            // Mark the first run complete only when the scan actually
+            // finishes. Setting it here — at start — used to strand an
+            // interrupted scan: the next launch saw the flag and never
+            // resumed, leaving a permanently partial index.
+            let watcher_state = state.clone();
+            let watcher_db = db.clone();
+            let job_id = job.id.clone();
+            tokio::spawn(async move {
+                loop {
+                    tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+                    let status = watcher_state
+                        .jobs()
+                        .read()
+                        .expect("jobs lock")
+                        .get(&job_id)
+                        .map(|job| job.state.clone());
+                    match status.as_deref() {
+                        Some("running") => continue,
+                        Some("done") => {
+                            let _ = watcher_db.set_flag(persist::INITIAL_SCAN_KEY, true).await;
+                            tracing::info!("initial index scan finished; marked complete");
+                            return;
+                        }
+                        _ => {
+                            tracing::warn!(
+                                "initial index scan stopped before finishing; it will retry on the next launch"
+                            );
+                            return;
+                        }
+                    }
+                }
+            });
         }
         Err(error) => tracing::warn!(%error, "initial index scan could not start"),
     }
