@@ -44,7 +44,10 @@ $manifest = [ordered]@{
 }
 
 $out = Join-Path $nsis "latest.json"
-$manifest | ConvertTo-Json -Depth 6 | Set-Content -Path $out -Encoding utf8
+# Write UTF-8 *without* a BOM: the updater parses this file as strict JSON and
+# a leading BOM makes it fail with "expected value at line 1 column 1".
+$json = $manifest | ConvertTo-Json -Depth 6
+[System.IO.File]::WriteAllText($out, $json, (New-Object System.Text.UTF8Encoding($false)))
 Write-Host "wrote $out"
 Write-Host "upload to release v$Version :"
 Write-Host "  $installer"
