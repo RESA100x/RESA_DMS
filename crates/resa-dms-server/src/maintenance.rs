@@ -458,7 +458,13 @@ mod tests {
     #[tokio::test]
     async fn refuses_paths_the_index_does_not_know() {
         let (state, _db) = seeded_state(&[]).await;
-        let report = delete_paths(&state, vec!["D:\\not-indexed\\file.txt".into()])
+        // Absolute on every platform: the API rejects relative paths before it
+        // ever looks at the index.
+        let unknown = std::env::temp_dir()
+            .join("resa-dms-unknown.txt")
+            .to_string_lossy()
+            .to_string();
+        let report = delete_paths(&state, vec![unknown])
             .await
             .expect("the request itself is valid");
         assert!(report.deleted.is_empty());
