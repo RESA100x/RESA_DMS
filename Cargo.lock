@@ -1352,7 +1352,7 @@ checksum = "d6f6ff9a378485b298a5286656da665ba74413d36db0979633275d2e708145d4"
 
 [[package]]
 name = "resa-dms-common"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "jiff",
  "serde",
@@ -1362,7 +1362,7 @@ dependencies = [
 
 [[package]]
 name = "resa-dms-server"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "anyhow",
  "axum",
@@ -1390,7 +1390,7 @@ dependencies = [
 
 [[package]]
 name = "resa-dms-storage"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "async-trait",
  "resa-dms-common",
@@ -1403,7 +1403,7 @@ dependencies = [
 
 [[package]]
 name = "resa-dms-workflow"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "anyhow",
  "axum",

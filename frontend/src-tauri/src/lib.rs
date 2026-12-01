@@ -15,6 +15,11 @@ const API_ADDR: &str = "127.0.0.1:8080";
 pub fn run() {
     let data_dir = pin_data_paths();
     init_logging(data_dir.as_deref());
+    // A panic during startup used to close the app with no trace at all. Send
+    // it to the log so the next failure is diagnosable from the file alone.
+    std::panic::set_hook(Box::new(|info| {
+        tracing::error!("RESA_DMS panicked: {info}");
+    }));
 
     let runtime = match tokio::runtime::Runtime::new() {
         Ok(runtime) => runtime,
@@ -35,7 +40,7 @@ pub fn run() {
     // Fill the catalogue on first launch: every drive except `C:`. Safe to
     // call on every start — it is a no-op once the marker is set.
     runtime.block_on(resa_dms_server::spawn_startup_scan(&state));
-    spawn_daily_backup(&state);
+    runtime.block_on(spawn_daily_backup(&state));
 
     start_api_server(runtime, state);
 

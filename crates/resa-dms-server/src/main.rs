@@ -20,7 +20,7 @@ async fn main() -> anyhow::Result<()> {
 
     let state = state_from_env().await?;
     spawn_startup_scan(&state).await;
-    spawn_daily_backup(&state);
+    spawn_daily_backup(&state).await;
     let addr = std::env::var("RESA_DMS_SERVER_ADDR").unwrap_or_else(|_| "0.0.0.0:8080".into());
     serve(&addr, state).await
 }

@@ -2,7 +2,7 @@
 
 **سامانهٔ مدیریت و آرشیو اسناد — تک‌کاربره، آفلاین، برای ویندوز**
 
-![version](https://img.shields.io/badge/version-1.1.0-4FC9DA)
+![version](https://img.shields.io/badge/version-1.1.1-4FC9DA)
 ![platform](https://img.shields.io/badge/platform-Windows%2010%2F11-4FC9DA)
 ![stack](https://img.shields.io/badge/stack-Rust%20%2B%20Tauri%20v2%20%2B%20React%2019-4FC9DA)
 ![database](https://img.shields.io/badge/database-SQLite-4FC9DA)

@@ -272,7 +272,12 @@ pub async fn create_backup(
 ///
 /// Runs in the background: a 1 GB catalogue takes a few seconds to copy and
 /// the window must not wait for it.
-pub fn spawn_daily_backup(state: &Arc<AppState>) {
+///
+/// Async on purpose. The desktop shell calls this through
+/// `runtime.block_on(...)`, and `tokio::spawn` panics when it is reached
+/// outside a runtime — which is exactly how the window failed to open in
+/// 1.1.0. Awaiting it inside the runtime keeps that impossible.
+pub async fn spawn_daily_backup(state: &Arc<AppState>) {
     let Ok(folder) = backup_folder(state) else {
         return;
     };
@@ -481,6 +486,28 @@ mod tests {
                 .await
                 .is_err()
         );
+    }
+
+    /// Regression: 1.1.0 called the backup spawner from outside a runtime,
+    /// `tokio::spawn` panicked, and the desktop window never opened. Awaiting
+    /// the spawner inside a runtime must schedule the backup.
+    #[tokio::test]
+    async fn daily_backup_is_scheduled_inside_a_runtime() {
+        let (state, _db) = seeded_state(&[entry(r"D:\notes\a.txt", 5)]).await;
+        super::spawn_daily_backup(&state).await;
+
+        let folder = super::backup_folder(&state).expect("backup folder");
+        let mut files = Vec::new();
+        for _ in 0..40 {
+            files = super::list_backups(&folder);
+            if !files.is_empty() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        assert_eq!(files.len(), 1, "the scheduled backup should have run");
+
+        let _ = std::fs::remove_dir_all(&folder);
     }
 
     #[tokio::test]
