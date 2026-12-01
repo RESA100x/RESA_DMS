@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core';
+import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { open } from '@tauri-apps/plugin-dialog';
 
@@ -12,6 +12,22 @@ async function call(command: string, path: string): Promise<void> {
 
 export const openPath = (path: string) => call('open_path', path);
 export const revealPath = (path: string) => call('reveal_path', path);
+
+/**
+ * A URL the webview can put in `<img src>` for a file on disk, or `null`
+ * outside the desktop shell (a browser cannot read `D:\…`).
+ *
+ * The asset protocol is enabled in `tauri.conf.json`; the scope is the whole
+ * machine because the index covers every drive.
+ */
+export function thumbUrl(path: string): string | null {
+	if (!isDesktop) return null;
+	try {
+		return convertFileSrc(path);
+	} catch {
+		return null;
+	}
+}
 
 /** Open an http(s) link in the user's default browser. */
 export async function openUrl(url: string): Promise<void> {

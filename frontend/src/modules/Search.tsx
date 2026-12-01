@@ -2,12 +2,27 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { open } from '@tauri-apps/plugin-dialog';
 
 import { api, type FileSearch, type FileSearchParams, type SearchIndex } from '../api';
-import { openPath, revealPath } from '../desktop';
+import { openPath, revealPath, thumbUrl } from '../desktop';
 import { Badge, ExtBadge, StatTile } from '../ui/bits';
 import { formatBytes, formatDate, formatNumber } from '../ui/format';
 import { Icon } from '../ui/icons';
 
 const PAGE_SIZE = 100;
+
+/** Extensions the webview can decode itself, so a grid can show the picture. */
+const IMAGE_EXTS = new Set(['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'ico', 'avif', 'svg']);
+
+type ViewMode = 'list' | 'grid';
+
+const VIEW_KEY = 'resa.search.view';
+
+function readView(): ViewMode {
+	try {
+		return localStorage.getItem(VIEW_KEY) === 'grid' ? 'grid' : 'list';
+	} catch {
+		return 'list';
+	}
+}
 
 const UNITS: Record<string, number> = { B: 1, KB: 1024, MB: 1024 ** 2, GB: 1024 ** 3 };
 
@@ -87,6 +102,7 @@ export default function Search() {
 	const [sort, setSort] = useState<SortValue>('date');
 	const [order, setOrder] = useState<'asc' | 'desc'>('desc');
 	const [filtersOpen, setFiltersOpen] = useState(false);
+	const [view, setView] = useState<ViewMode>(readView);
 
 	const [applied, setApplied] = useState<Applied | null>(null);
 	const [result, setResult] = useState<FileSearch | null>(null);
@@ -109,6 +125,15 @@ export default function Search() {
 	useEffect(() => {
 		void loadIndexStatus();
 	}, [loadIndexStatus]);
+
+	useEffect(() => {
+		try {
+			localStorage.setItem(VIEW_KEY, view);
+		} catch {
+			// A private-mode webview can refuse storage; the toggle still works
+			// for this session.
+		}
+	}, [view]);
 
 	const run = useCallback(async (query: Applied, nextOffset: number) => {
 		const id = requestId.current + 1;
@@ -287,6 +312,26 @@ export default function Search() {
 						فیلترها
 						{activeFilters > 0 && <span className="count">{formatNumber(activeFilters)}</span>}
 					</button>
+					<div className="viewswitch" role="group" aria-label="حالت نمایش">
+						<button
+							className="viewswitch__button"
+							data-on={view === 'list'}
+							onClick={() => setView('list')}
+							title="نمای فهرست"
+							type="button"
+						>
+							<Icon name="list" size={16} />
+						</button>
+						<button
+							className="viewswitch__button"
+							data-on={view === 'grid'}
+							onClick={() => setView('grid')}
+							title="نمای تصویری"
+							type="button"
+						>
+							<Icon name="grid" size={16} />
+						</button>
+					</div>
 					<button className="button button--primary button--lg" onClick={submit} disabled={loading}>
 						{loading ? 'در حال جست‌وجو…' : 'جست‌وجو'}
 					</button>
@@ -519,8 +564,8 @@ export default function Search() {
 					</div>
 				)}
 
-				<ul className="flist">
-					{items.length === 0 && (
+				{items.length === 0 ? (
+					<ul className="flist">
 						<li className="flist__empty">
 							{loading
 								? 'در حال جست‌وجو…'
@@ -528,37 +573,85 @@ export default function Search() {
 									? 'نتیجه‌ای با این فیلترها پیدا نشد.'
 									: 'یک عبارت بنویس و «جست‌وجو» را بزن.'}
 						</li>
-					)}
-					{items.map((entry) => (
-						<li className="frow" key={entry.id}>
-							<ExtBadge ext={entry.ext} />
-							<span className="frow__main">
-								<span className="frow__title">{entry.name}</span>
-								<span className="frow__path" dir="ltr" title={entry.path}>
-									{entry.path}
+					</ul>
+				) : view === 'grid' ? (
+					<div className="fgrid">
+						{items.map((entry) => {
+							const thumb = IMAGE_EXTS.has(entry.ext) ? thumbUrl(entry.path) : null;
+							return (
+								<article className="fcard" key={entry.id}>
+									<button
+										className="fcard__thumb"
+										onClick={() => void openPath(entry.path)}
+										title={entry.name}
+										type="button"
+									>
+										<ExtBadge ext={entry.ext} />
+										{thumb && (
+											<img
+												src={thumb}
+												alt=""
+												loading="lazy"
+												decoding="async"
+												onError={(event) => event.currentTarget.remove()}
+											/>
+										)}
+									</button>
+									<div className="fcard__body">
+										<span className="fcard__name" title={entry.name}>
+											{entry.name}
+										</span>
+										<span className="fcard__meta">
+											{formatBytes(entry.size)} · {formatDate(entry.modified_at)}
+										</span>
+									</div>
+									<div className="fcard__actions">
+										<button
+											className="icon-button"
+											title="نمایش در ویندوز"
+											onClick={() => void revealPath(entry.path)}
+											type="button"
+										>
+											<Icon name="reveal" size={14} />
+										</button>
+									</div>
+								</article>
+							);
+						})}
+					</div>
+				) : (
+					<ul className="flist">
+						{items.map((entry) => (
+							<li className="frow" key={entry.id}>
+								<ExtBadge ext={entry.ext} />
+								<span className="frow__main">
+									<span className="frow__title">{entry.name}</span>
+									<span className="frow__path" dir="ltr" title={entry.path}>
+										{entry.path}
+									</span>
 								</span>
-							</span>
-							<span className="frow__meta">{formatBytes(entry.size)}</span>
-							<span className="frow__meta">{formatDate(entry.modified_at)}</span>
-							<span className="frow__actions">
-								<button
-									className="icon-button"
-									title="باز کردن فایل"
-									onClick={() => void openPath(entry.path)}
-								>
-									<Icon name="external" size={15} />
-								</button>
-								<button
-									className="icon-button"
-									title="نمایش در ویندوز"
-									onClick={() => void revealPath(entry.path)}
-								>
-									<Icon name="reveal" size={15} />
-								</button>
-							</span>
-						</li>
-					))}
-				</ul>
+								<span className="frow__meta">{formatBytes(entry.size)}</span>
+								<span className="frow__meta">{formatDate(entry.modified_at)}</span>
+								<span className="frow__actions">
+									<button
+										className="icon-button"
+										title="باز کردن فایل"
+										onClick={() => void openPath(entry.path)}
+									>
+										<Icon name="external" size={15} />
+									</button>
+									<button
+										className="icon-button"
+										title="نمایش در ویندوز"
+										onClick={() => void revealPath(entry.path)}
+									>
+										<Icon name="reveal" size={15} />
+									</button>
+								</span>
+							</li>
+						))}
+					</ul>
+				)}
 
 				{total > PAGE_SIZE && (
 					<div className="search__pager">

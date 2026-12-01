@@ -198,6 +198,16 @@ fn open_with_shell(path: &str, reveal: bool) -> Result<(), String> {
     }
     let mut command = std::process::Command::new("explorer.exe");
     if reveal {
+        // `arg` would let Rust quote the whole switch (`"/select,D:\My Dir\x"`),
+        // and Explorer then splits on the space, ignores the path and opens
+        // Documents. `raw_arg` passes `/select,"D:\My Dir\x"` verbatim, which is
+        // the form Explorer documents.
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt as _;
+            command.raw_arg(format!("/select,\"{path}\""));
+        }
+        #[cfg(not(windows))]
         command.arg(format!("/select,{path}"));
     } else {
         command.arg(path);
