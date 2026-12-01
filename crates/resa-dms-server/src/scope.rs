@@ -74,7 +74,9 @@ impl ScanScope {
         if self.include_drives.is_empty() {
             return true;
         }
-        self.roots().iter().any(|root| root.eq_ignore_ascii_case(&drive))
+        self.roots()
+            .iter()
+            .any(|root| root.eq_ignore_ascii_case(&drive))
     }
 }
 

@@ -12,12 +12,12 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::str::FromStr;
 
+use futures_util::TryStreamExt as _;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use sqlx::Row;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
 use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
-use futures_util::TryStreamExt as _;
 
 use resa_dms_common::{
     DeletionCertificate, DocumentId, PlacementPolicy, RetentionNotification, RetentionPlan,
@@ -373,7 +373,9 @@ impl Database {
             .fetch_all(&self.pool)
             .await?
         {
-            snapshot.documents.push(decode_text(row.try_get("payload")?)?);
+            snapshot
+                .documents
+                .push(decode_text(row.try_get("payload")?)?);
         }
         for row in sqlx::query("SELECT document_id, payload FROM document_texts")
             .fetch_all(&self.pool)
@@ -389,7 +391,9 @@ impl Database {
             .fetch_all(&self.pool)
             .await?
         {
-            snapshot.dossiers.push(decode_text(row.try_get("payload")?)?);
+            snapshot
+                .dossiers
+                .push(decode_text(row.try_get("payload")?)?);
         }
         for row in sqlx::query("SELECT key, payload FROM settings")
             .fetch_all(&self.pool)
@@ -423,7 +427,9 @@ impl Database {
             .fetch_all(&self.pool)
             .await?
         {
-            snapshot.deletions.push(decode_text(row.try_get("payload")?)?);
+            snapshot
+                .deletions
+                .push(decode_text(row.try_get("payload")?)?);
         }
         for row in sqlx::query("SELECT payload FROM retention_notifications ORDER BY seq")
             .fetch_all(&self.pool)
@@ -440,10 +446,12 @@ impl Database {
     // --- discovery index ---------------------------------------------------
 
     pub async fn add_root(&self, path: &str) -> anyhow::Result<()> {
-        sqlx::query("INSERT OR IGNORE INTO scan_roots (path, added_at) VALUES (?, datetime('now'))")
-            .bind(path)
-            .execute(&self.pool)
-            .await?;
+        sqlx::query(
+            "INSERT OR IGNORE INTO scan_roots (path, added_at) VALUES (?, datetime('now'))",
+        )
+        .bind(path)
+        .execute(&self.pool)
+        .await?;
         Ok(())
     }
 
@@ -469,7 +477,9 @@ impl Database {
     /// whole index ("everything except `C:`") rather than add to it.
     pub async fn replace_roots(&self, roots: &[String]) -> anyhow::Result<()> {
         let mut tx = self.pool.begin().await?;
-        sqlx::query("DELETE FROM scan_roots").execute(&mut *tx).await?;
+        sqlx::query("DELETE FROM scan_roots")
+            .execute(&mut *tx)
+            .await?;
         for root in roots {
             sqlx::query(
                 "INSERT OR IGNORE INTO scan_roots (path, added_at) VALUES (?, datetime('now'))",
@@ -892,12 +902,10 @@ impl Database {
             .and_then(|value| value.parse::<i64>().ok())
         {
             Some(count) => count,
-            None => {
-                sqlx::query("SELECT COUNT(*) AS n FROM fs_folders")
-                    .fetch_one(&self.pool)
-                    .await?
-                    .try_get("n")?
-            }
+            None => sqlx::query("SELECT COUNT(*) AS n FROM fs_folders")
+                .fetch_one(&self.pool)
+                .await?
+                .try_get("n")?,
         };
         let indexed: i64 = sqlx::query("SELECT COUNT(*) AS n FROM fs_entries")
             .fetch_one(&self.pool)
@@ -976,7 +984,9 @@ impl Database {
     pub async fn rebuild_folder_rollup(&self) -> anyhow::Result<crate::maps::RollupReport> {
         let started = std::time::Instant::now();
         let mut tx = self.pool.begin().await?;
-        sqlx::query("DELETE FROM fs_folders").execute(&mut *tx).await?;
+        sqlx::query("DELETE FROM fs_folders")
+            .execute(&mut *tx)
+            .await?;
 
         let mut stack: Vec<RollupFrame> = Vec::new();
         let mut rows: Vec<crate::maps::FolderNode> = Vec::with_capacity(4096);
@@ -991,10 +1001,9 @@ impl Database {
 
         // One pass feeds both halves of the file map: the folder tree and the
         // type / month breakdowns.
-        let mut stream = sqlx::query(
-            "SELECT path, size, ext, modified_at FROM fs_entries ORDER BY path",
-        )
-        .fetch(&self.pool);
+        let mut stream =
+            sqlx::query("SELECT path, size, ext, modified_at FROM fs_entries ORDER BY path")
+                .fetch(&self.pool);
         while let Some(row) = stream.try_next().await? {
             let path: String = row.try_get("path")?;
             let size: i64 = row.try_get("size").unwrap_or(0);
@@ -1200,11 +1209,12 @@ impl Database {
             }
             let lower = trimmed.to_ascii_lowercase();
             let (_, upper) = prefix_bounds(&lower);
-            let result = sqlx::query("DELETE FROM fs_entries WHERE lower(path) >= ? AND lower(path) < ?")
-                .bind(&lower)
-                .bind(&upper)
-                .execute(&self.pool)
-                .await?;
+            let result =
+                sqlx::query("DELETE FROM fs_entries WHERE lower(path) >= ? AND lower(path) < ?")
+                    .bind(&lower)
+                    .bind(&upper)
+                    .execute(&self.pool)
+                    .await?;
             removed += result.rows_affected() as i64;
         }
         Ok(removed)
@@ -1419,7 +1429,10 @@ impl Database {
         Ok(FilePage {
             total: totals.try_get("n")?,
             total_bytes: totals.try_get("bytes")?,
-            items: rows.iter().map(row_to_entry).collect::<anyhow::Result<_>>()?,
+            items: rows
+                .iter()
+                .map(row_to_entry)
+                .collect::<anyhow::Result<_>>()?,
             folders: self.matching_folders(text).await?,
             took_ms: started.elapsed().as_millis() as u64,
         })
@@ -1512,7 +1525,8 @@ impl Database {
             .bind(id)
             .fetch_optional(&self.pool)
             .await?;
-        row.map(|row| decode_text(row.try_get("payload")?)).transpose()
+        row.map(|row| decode_text(row.try_get("payload")?))
+            .transpose()
     }
 
     pub async fn save_project(
@@ -1556,7 +1570,8 @@ impl Database {
             return Ok(HashMap::new());
         }
         let placeholders = vec!["?"; paths.len()].join(", ");
-        let sql = format!("SELECT path, files, bytes FROM fs_folders WHERE path IN ({placeholders})");
+        let sql =
+            format!("SELECT path, files, bytes FROM fs_folders WHERE path IN ({placeholders})");
         let mut query = sqlx::query(&sql);
         for path in paths {
             query = query.bind(path);
@@ -1564,7 +1579,10 @@ impl Database {
         let rows = query.fetch_all(&self.pool).await?;
         let mut map = HashMap::with_capacity(rows.len());
         for row in &rows {
-            map.insert(row.try_get("path")?, (row.try_get("files")?, row.try_get("bytes")?));
+            map.insert(
+                row.try_get("path")?,
+                (row.try_get("files")?, row.try_get("bytes")?),
+            );
         }
         Ok(map)
     }
@@ -1575,8 +1593,9 @@ impl Database {
             return Ok((0, 0));
         }
         let clauses = vec!["(path >= ? AND path < ?)"; prefixes.len()].join(" OR ");
-        let sql =
-            format!("SELECT COUNT(*) AS n, COALESCE(SUM(size), 0) AS bytes FROM fs_entries WHERE {clauses}");
+        let sql = format!(
+            "SELECT COUNT(*) AS n, COALESCE(SUM(size), 0) AS bytes FROM fs_entries WHERE {clauses}"
+        );
         let mut query = sqlx::query(&sql);
         for prefix in prefixes {
             let (lower, upper) = prefix_bounds(prefix.trim_end_matches(['\\', '/']));
@@ -1710,11 +1729,12 @@ impl Database {
         project_id: &str,
         source_path: &str,
     ) -> anyhow::Result<u64> {
-        let result = sqlx::query("DELETE FROM project_files WHERE project_id = ? AND source_path = ?")
-            .bind(project_id)
-            .bind(source_path)
-            .execute(&self.pool)
-            .await?;
+        let result =
+            sqlx::query("DELETE FROM project_files WHERE project_id = ? AND source_path = ?")
+                .bind(project_id)
+                .bind(source_path)
+                .execute(&self.pool)
+                .await?;
         Ok(result.rows_affected())
     }
 
@@ -1851,7 +1871,11 @@ async fn apply(pool: &SqlitePool, op: &PersistOp) -> anyhow::Result<()> {
     Ok(())
 }
 
-async fn write_setting<T: Serialize>(pool: &SqlitePool, key: &str, value: &T) -> anyhow::Result<()> {
+async fn write_setting<T: Serialize>(
+    pool: &SqlitePool,
+    key: &str,
+    value: &T,
+) -> anyhow::Result<()> {
     sqlx::query(
         "INSERT INTO settings (key, payload) VALUES (?, ?)
          ON CONFLICT (key) DO UPDATE SET payload = excluded.payload",
@@ -1904,7 +1928,11 @@ fn year_month(seconds: i64, ceiling: i64) -> Option<String> {
     let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
     let mp = (5 * doy + 2) / 153;
     let month = if mp < 10 { mp + 3 } else { mp - 9 };
-    let year = if month <= 2 { yoe + era * 400 + 1 } else { yoe + era * 400 };
+    let year = if month <= 2 {
+        yoe + era * 400 + 1
+    } else {
+        yoe + era * 400
+    };
     Some(format!("{year:04}-{month:02}"))
 }
 
@@ -1914,7 +1942,12 @@ fn top_buckets(counts: HashMap<String, (i64, i64)>, limit: usize) -> Vec<crate::
         .into_iter()
         .map(|(name, (files, bytes))| crate::maps::MapBucket { name, files, bytes })
         .collect();
-    buckets.sort_by(|left, right| right.bytes.cmp(&left.bytes).then(left.name.cmp(&right.name)));
+    buckets.sort_by(|left, right| {
+        right
+            .bytes
+            .cmp(&left.bytes)
+            .then(left.name.cmp(&right.name))
+    });
     buckets.truncate(limit);
     buckets
 }
@@ -2000,7 +2033,9 @@ fn rollup_push(
             parent.dirs += 1;
         }
         opened += 1;
-        let parent = rollup_parent(&folder).map(str::to_string).unwrap_or_default();
+        let parent = rollup_parent(&folder)
+            .map(str::to_string)
+            .unwrap_or_default();
         let name = rollup_name(&folder).to_string();
         stack.push(RollupFrame {
             path: folder,
@@ -2055,16 +2090,16 @@ async fn flush_folders(
              (path, parent, name, files, bytes, dirs, direct_files, direct_bytes) \
              VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         )
-            .bind(row.path)
-            .bind(row.parent)
-            .bind(row.name)
-            .bind(row.files)
-            .bind(row.bytes)
-            .bind(row.dirs)
-            .bind(row.direct_files)
-            .bind(row.direct_bytes)
-            .execute(&mut **tx)
-            .await?;
+        .bind(row.path)
+        .bind(row.parent)
+        .bind(row.name)
+        .bind(row.files)
+        .bind(row.bytes)
+        .bind(row.dirs)
+        .bind(row.direct_files)
+        .bind(row.direct_bytes)
+        .execute(&mut **tx)
+        .await?;
     }
     Ok(())
 }
@@ -2096,7 +2131,9 @@ mod rollup_tests {
         while !stack.is_empty() {
             rollup_pop(&mut stack, &mut rows);
         }
-        rows.into_iter().map(|row| (row.path.clone(), row)).collect()
+        rows.into_iter()
+            .map(|row| (row.path.clone(), row))
+            .collect()
     }
 
     #[test]
@@ -2169,9 +2206,15 @@ mod rollup_tests {
     #[test]
     fn months_are_bucketed_in_utc() {
         // 1990-01-01T00:00:00Z is the oldest month the timeline accepts.
-        assert_eq!(year_month(631_152_000, i64::MAX).as_deref(), Some("1990-01"));
+        assert_eq!(
+            year_month(631_152_000, i64::MAX).as_deref(),
+            Some("1990-01")
+        );
         // 2025-12-01T00:00:00Z.
-        assert_eq!(year_month(1_764_547_200, i64::MAX).as_deref(), Some("2025-12"));
+        assert_eq!(
+            year_month(1_764_547_200, i64::MAX).as_deref(),
+            Some("2025-12")
+        );
         // 1970 placeholders and clocks set in the future are dropped.
         assert_eq!(year_month(0, i64::MAX), None);
         assert_eq!(year_month(1_764_547_200, 1_764_547_200), None);
@@ -2184,10 +2227,7 @@ mod rollup_tests {
     /// substring instead.
     #[tokio::test]
     async fn purge_skipped_matches_whole_folder_names_only() {
-        let path = std::env::temp_dir().join(format!(
-            "resa-dms-purge-{}.db",
-            uuid::Uuid::new_v4()
-        ));
+        let path = std::env::temp_dir().join(format!("resa-dms-purge-{}.db", uuid::Uuid::new_v4()));
         let db = Database::connect(&path.to_string_lossy())
             .await
             .expect("open the test database");
@@ -2197,7 +2237,10 @@ mod rollup_tests {
             FsEntry {
                 id: uuid::Uuid::new_v4().to_string(),
                 path: path.to_string(),
-                ext: name.rsplit_once('.').map(|(_, ext)| ext.to_string()).unwrap_or_default(),
+                ext: name
+                    .rsplit_once('.')
+                    .map(|(_, ext)| ext.to_string())
+                    .unwrap_or_default(),
                 name,
                 size: 1,
                 modified_at: 1,
@@ -2216,9 +2259,7 @@ mod rollup_tests {
         .iter()
         .map(|path| entry(path))
         .collect();
-        db.upsert_entries(&entries)
-            .await
-            .expect("seed the index");
+        db.upsert_entries(&entries).await.expect("seed the index");
 
         let removed = db
             .purge_skipped(

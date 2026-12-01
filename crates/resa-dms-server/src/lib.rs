@@ -54,8 +54,8 @@ mod maps;
 mod persist;
 mod placement;
 mod policy;
-mod proposal;
 mod projects;
+mod proposal;
 mod retention;
 mod scope;
 mod search;
@@ -170,15 +170,11 @@ impl AppState {
         self.db.get().cloned()
     }
 
-    pub(crate) fn jobs(
-        &self,
-    ) -> &std::sync::Arc<RwLock<HashMap<String, index::ScanJob>>> {
+    pub(crate) fn jobs(&self) -> &std::sync::Arc<RwLock<HashMap<String, index::ScanJob>>> {
         &self.jobs
     }
 
-    pub(crate) fn jobs_handle(
-        &self,
-    ) -> std::sync::Arc<RwLock<HashMap<String, index::ScanJob>>> {
+    pub(crate) fn jobs_handle(&self) -> std::sync::Arc<RwLock<HashMap<String, index::ScanJob>>> {
         self.jobs.clone()
     }
 
@@ -361,7 +357,9 @@ pub fn app(state: std::sync::Arc<AppState>) -> Router {
         .route("/projects", get(projects::list).post(projects::create))
         .route(
             "/projects/{id}",
-            get(projects::show).patch(projects::update).delete(projects::remove),
+            get(projects::show)
+                .patch(projects::update)
+                .delete(projects::remove),
         )
         .route("/projects/{id}/gather", post(projects::gather))
         .route("/projects/{id}/folders", post(projects::folders))
@@ -423,8 +421,8 @@ pub async fn state_from_env() -> anyhow::Result<std::sync::Arc<AppState>> {
         provider: std::sync::Arc::new(LocalFsProvider::new(storage_root)),
     }];
 
-    let database_target = std::env::var("RESA_DMS_DATABASE_URL")
-        .unwrap_or_else(|_| "./data/resa-dms.db".to_string());
+    let database_target =
+        std::env::var("RESA_DMS_DATABASE_URL").unwrap_or_else(|_| "./data/resa-dms.db".to_string());
     if let Some(parent) = std::path::Path::new(&database_target).parent()
         && !parent.as_os_str().is_empty()
     {
@@ -438,8 +436,8 @@ pub async fn state_from_env() -> anyhow::Result<std::sync::Arc<AppState>> {
     let (documents, dossiers) = (snapshot.documents.len(), snapshot.dossiers.len());
     let indexed = db.entry_count().await.unwrap_or(0);
 
-    let library_root = std::env::var("RESA_DMS_LIBRARY_ROOT")
-        .unwrap_or_else(|_| "./library".to_string());
+    let library_root =
+        std::env::var("RESA_DMS_LIBRARY_ROOT").unwrap_or_else(|_| "./library".to_string());
     std::fs::create_dir_all(&library_root)
         .with_context(|| format!("cannot create library root {library_root:?}"))?;
 

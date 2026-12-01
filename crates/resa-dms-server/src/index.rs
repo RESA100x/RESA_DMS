@@ -268,7 +268,11 @@ pub(crate) async fn start_scan(
         },
     };
 
-    state.jobs().write().expect("jobs lock").insert(job.id.clone(), job.clone());
+    state
+        .jobs()
+        .write()
+        .expect("jobs lock")
+        .insert(job.id.clone(), job.clone());
     state.set_last_scan(job.id.clone());
     let jobs = state.jobs_handle();
     let job_id = job.id.clone();
@@ -330,7 +334,14 @@ pub(crate) async fn start_scan(
                     known,
                 )
             } else {
-                walk(&walk_roots, &walk_excludes, &progress, &progress_id, tx, known)
+                walk(
+                    &walk_roots,
+                    &walk_excludes,
+                    &progress,
+                    &progress_id,
+                    tx,
+                    known,
+                )
             }
         })
         .await;
@@ -356,9 +367,15 @@ pub(crate) async fn start_scan(
                         Ok(_) => {}
                         Err(error) => tracing::warn!(%error, "index prune failed"),
                     }
-                    match db.purge_skipped(SKIP_DIRS, SKIP_FILES, LITTER_PREFIXES).await {
+                    match db
+                        .purge_skipped(SKIP_DIRS, SKIP_FILES, LITTER_PREFIXES)
+                        .await
+                    {
                         Ok(removed) if removed > 0 => {
-                            tracing::info!(removed, "removed tooling and litter files from the index");
+                            tracing::info!(
+                                removed,
+                                "removed tooling and litter files from the index"
+                            );
                         }
                         Ok(_) => {}
                         Err(error) => tracing::warn!(%error, "skipped-file purge failed"),
@@ -464,7 +481,8 @@ pub async fn entries(
     Principal(_actor): Principal,
     Query(query): Query<EntryListQuery>,
 ) -> Result<Json<Vec<FsEntry>>, ApiError> {
-    let db = state.db_handle()
+    let db = state
+        .db_handle()
         .ok_or_else(|| ApiError::Internal("no database attached".into()))?;
 
     let entries = db
@@ -487,7 +505,9 @@ pub async fn files(
     Principal(_actor): Principal,
     Query(query): Query<FileSearchQuery>,
 ) -> Result<Json<crate::maps::FileSearch>, ApiError> {
-    let db = state.db_handle().ok_or_else(|| ApiError::Internal("no database attached".into()))?;
+    let db = state
+        .db_handle()
+        .ok_or_else(|| ApiError::Internal("no database attached".into()))?;
 
     let exts: Vec<String> = query
         .ext
@@ -537,7 +557,9 @@ pub async fn reindex(
     State(state): State<Arc<AppState>>,
     Principal(_actor): Principal,
 ) -> Result<Json<crate::maps::SearchIndex>, ApiError> {
-    let db = state.db_handle().ok_or_else(|| ApiError::Internal("no database attached".into()))?;
+    let db = state
+        .db_handle()
+        .ok_or_else(|| ApiError::Internal("no database attached".into()))?;
     db.rebuild_search_index()
         .await
         .map_err(|error| ApiError::Internal(error.to_string()))?;
@@ -586,7 +608,8 @@ pub async fn stats(
     State(state): State<Arc<AppState>>,
     Principal(_actor): Principal,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    let db = state.db_handle()
+    let db = state
+        .db_handle()
         .ok_or_else(|| ApiError::Internal("no database attached".into()))?;
     let count = db
         .entry_count()
@@ -597,7 +620,9 @@ pub async fn stats(
         .await
         .map_err(|error| ApiError::Internal(error.to_string()))?;
 
-    Ok(Json(serde_json::json!({ "entries": count, "roots": roots })))
+    Ok(Json(
+        serde_json::json!({ "entries": count, "roots": roots }),
+    ))
 }
 
 /// `GET /index/groups` — duplicate and probable-version clusters.
@@ -606,7 +631,8 @@ pub async fn groups(
     Principal(_actor): Principal,
     Query(query): Query<GroupQuery>,
 ) -> Result<Json<Vec<FileGroup>>, ApiError> {
-    let db = state.db_handle()
+    let db = state
+        .db_handle()
         .ok_or_else(|| ApiError::Internal("no database attached".into()))?;
     let mut groups = Vec::new();
 
@@ -712,7 +738,11 @@ pub async fn groups(
 /// Bytes freed by keeping only the largest member of a group.
 fn reclaimable(members: &[FsEntry]) -> i64 {
     let total: i64 = members.iter().map(|entry| entry.size.max(0)).sum();
-    let largest = members.iter().map(|entry| entry.size.max(0)).max().unwrap_or(0);
+    let largest = members
+        .iter()
+        .map(|entry| entry.size.max(0))
+        .max()
+        .unwrap_or(0);
     (total - largest).max(0)
 }
 
@@ -734,7 +764,9 @@ const VERSION_GROUP_MAX: usize = 60;
 /// still produces clean groups.
 fn is_litter_name(name: &str) -> bool {
     let lowered = name.to_ascii_lowercase();
-    LITTER_PREFIXES.iter().any(|prefix| name.starts_with(prefix))
+    LITTER_PREFIXES
+        .iter()
+        .any(|prefix| name.starts_with(prefix))
         || SKIP_FILES.contains(&lowered.as_str())
 }
 
@@ -784,12 +816,7 @@ async fn hash_pass(
             hashing_pool().install(|| {
                 batch
                     .par_iter()
-                    .map(|entry| {
-                        (
-                            entry.id.clone(),
-                            hash_file(Path::new(&entry.path)).ok(),
-                        )
-                    })
+                    .map(|entry| (entry.id.clone(), hash_file(Path::new(&entry.path)).ok()))
                     .collect::<Vec<_>>()
             })
         })
@@ -862,9 +889,7 @@ fn enumerate_with_everything(
         for entry in &mut batch {
             entry.hash = known
                 .get(&entry.path)
-                .filter(|(size, modified, _)| {
-                    *size == entry.size && *modified == entry.modified_at
-                })
+                .filter(|(size, modified, _)| *size == entry.size && *modified == entry.modified_at)
                 .and_then(|(_, _, hash)| hash.clone());
         }
 
@@ -888,14 +913,7 @@ fn enumerate_with_everything(
                     roots = ?outcome.uncovered,
                     "Everything does not index these volumes; walking them directly"
                 );
-                errors += walk(
-                    &outcome.uncovered,
-                    excludes,
-                    jobs,
-                    job_id,
-                    walk_tx,
-                    known,
-                )?;
+                errors += walk(&outcome.uncovered, excludes, jobs, job_id, walk_tx, known)?;
             }
             Ok(errors)
         }
@@ -957,7 +975,9 @@ fn walk(
 
             let name = entry.file_name().to_string_lossy().to_string();
             let lowered = name.to_lowercase();
-            if LITTER_PREFIXES.iter().any(|prefix| name.starts_with(prefix))
+            if LITTER_PREFIXES
+                .iter()
+                .any(|prefix| name.starts_with(prefix))
                 || SKIP_FILES.contains(&lowered.as_str())
             {
                 continue;

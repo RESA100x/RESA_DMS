@@ -352,12 +352,52 @@ pub(crate) fn relation_of(query_norm: &str, name_norm: &str) -> (&'static str, &
 
 /// Folder names that say nothing about the project.
 const GENERIC_NAMES: &[&str] = &[
-    "new folder", "folder", "folders", "file", "files", "image", "images", "document",
-    "documents", "docs", "temp", "tmp", "test", "copy", "backup", "archive", "untitled",
-    "misc", "other", "shared", "full run", "desktop", "downloads", "پوشه جدید", "پوشه",
-    "پوشه ها", "جدید", "فایل", "فایل ها", "فایلها", "اسناد", "مدارک", "پرونده", "تصاویر",
-    "عکس", "عکس ها", "آرشیو", "کپی", "موقت", "تست", "سایر", "متفرقه", "نسخه", "تکرار",
-    "دسکتاپ", "دانلود",
+    "new folder",
+    "folder",
+    "folders",
+    "file",
+    "files",
+    "image",
+    "images",
+    "document",
+    "documents",
+    "docs",
+    "temp",
+    "tmp",
+    "test",
+    "copy",
+    "backup",
+    "archive",
+    "untitled",
+    "misc",
+    "other",
+    "shared",
+    "full run",
+    "desktop",
+    "downloads",
+    "پوشه جدید",
+    "پوشه",
+    "پوشه ها",
+    "جدید",
+    "فایل",
+    "فایل ها",
+    "فایلها",
+    "اسناد",
+    "مدارک",
+    "پرونده",
+    "تصاویر",
+    "عکس",
+    "عکس ها",
+    "آرشیو",
+    "کپی",
+    "موقت",
+    "تست",
+    "سایر",
+    "متفرقه",
+    "نسخه",
+    "تکرار",
+    "دسکتاپ",
+    "دانلود",
 ];
 
 pub(crate) fn is_generic(norm: &str) -> bool {
@@ -371,7 +411,9 @@ pub(crate) fn is_generic(norm: &str) -> bool {
 
 /// The rollup rows plus their matching keys, cached briefly. Building the keys
 /// for ~135k folders takes a moment, so it is done once and reused.
-pub(crate) async fn folder_rows(db: &crate::persist::Database) -> anyhow::Result<Arc<Vec<FolderRow>>> {
+pub(crate) async fn folder_rows(
+    db: &crate::persist::Database,
+) -> anyhow::Result<Arc<Vec<FolderRow>>> {
     let revision = db.rollup_built_at().await;
     if let Ok(cache) = FOLDER_CACHE.lock()
         && let Some((cached, rows)) = cache.as_ref()
@@ -677,8 +719,16 @@ pub async fn candidates(
             .then_with(|| b.files.cmp(&a.files))
     });
 
-    let files_total: i64 = hits.iter().filter(|hit| !hit.nested).map(|hit| hit.files).sum();
-    let bytes_total: i64 = hits.iter().filter(|hit| !hit.nested).map(|hit| hit.bytes).sum();
+    let files_total: i64 = hits
+        .iter()
+        .filter(|hit| !hit.nested)
+        .map(|hit| hit.files)
+        .sum();
+    let bytes_total: i64 = hits
+        .iter()
+        .filter(|hit| !hit.nested)
+        .map(|hit| hit.bytes)
+        .sum();
     let folders_total = hits.len() as i64;
 
     let variants = build_variants(&hits, &query_norm);
@@ -973,11 +1023,10 @@ fn version_key(name: &str) -> (String, Option<String>) {
     let mut marker: Vec<String> = Vec::new();
     while let Some(last) = tokens.last() {
         let is_digits = last.chars().all(|ch| ch.is_ascii_digit());
-        let preceded_by_version_word = tokens.len() >= 2
-            && {
-                let previous = tokens[tokens.len() - 2].as_str();
-                VERSION_WORDS.contains(&previous) || is_latin_version_token(previous)
-            };
+        let preceded_by_version_word = tokens.len() >= 2 && {
+            let previous = tokens[tokens.len() - 2].as_str();
+            VERSION_WORDS.contains(&previous) || is_latin_version_token(previous)
+        };
         // A bare number only becomes a version when the word before it says
         // so, so `نسخه ۵` is a version while `بلوک ۵` stays a name.
         let strip = VERSION_WORDS.contains(&last.as_str())
@@ -1133,8 +1182,9 @@ pub async fn gather(
     };
 
     if !dry_run {
-        std::fs::create_dir_all(&target_dir)
-            .map_err(|error| ApiError::Internal(format!("cannot create {target_dir:?}: {error}")))?;
+        std::fs::create_dir_all(&target_dir).map_err(|error| {
+            ApiError::Internal(format!("cannot create {target_dir:?}: {error}"))
+        })?;
         let known = db
             .project_file_sources(&id)
             .await
@@ -1241,7 +1291,12 @@ pub async fn update(
         .map_err(|error| ApiError::Internal(error.to_string()))?
         .ok_or_else(|| ApiError::NotFound(format!("project {id} not found")))?;
 
-    if let Some(name) = body.name.as_deref().map(str::trim).filter(|n| !n.is_empty()) {
+    if let Some(name) = body
+        .name
+        .as_deref()
+        .map(str::trim)
+        .filter(|n| !n.is_empty())
+    {
         project.name = name.to_string();
     }
     if let Some(bucket) = body.bucket.as_deref() {
@@ -1385,7 +1440,11 @@ pub async fn files_action(
 
     // An empty selection means "look at the project's own folders".
     let selected: Vec<String> = if body.paths.is_empty() {
-        project.folders.iter().map(|folder| folder.path.clone()).collect()
+        project
+            .folders
+            .iter()
+            .map(|folder| folder.path.clone())
+            .collect()
     } else {
         body.paths.clone()
     };
@@ -1397,7 +1456,11 @@ pub async fn files_action(
         .map_err(|error| ApiError::Internal(error.to_string()))?;
     let folders: Vec<String> = roots
         .iter()
-        .filter(|path| !entries.iter().any(|entry| entry.path.eq_ignore_ascii_case(path)))
+        .filter(|path| {
+            !entries
+                .iter()
+                .any(|entry| entry.path.eq_ignore_ascii_case(path))
+        })
         .cloned()
         .collect();
     if !folders.is_empty() {
@@ -1411,11 +1474,10 @@ pub async fn files_action(
     if action == "forget" {
         let mut forgotten = 0i64;
         for entry in &entries {
-            forgotten += db
-                .forget_project_file(&id, &entry.path)
-                .await
-                .map_err(|error| ApiError::Internal(error.to_string()))?
-                as i64;
+            forgotten +=
+                db.forget_project_file(&id, &entry.path)
+                    .await
+                    .map_err(|error| ApiError::Internal(error.to_string()))? as i64;
         }
         report.forgotten = forgotten;
         report.checked = entries.len() as i64;
@@ -1446,10 +1508,7 @@ pub async fn files_action(
     for entry in &entries {
         let mut verdict = verdict_for(entry, &tracked);
         verdict.allowed = !is_rejected_ext(&entry.ext, &project.accepted_exts);
-        if !verdict.allowed
-            || verdict.verdict == "unchanged"
-            || verdict.verdict == "duplicate"
-        {
+        if !verdict.allowed || verdict.verdict == "unchanged" || verdict.verdict == "duplicate" {
             report.skipped += 1;
             report.verdicts.push(verdict);
             continue;
@@ -1618,7 +1677,10 @@ fn verdict_for(entry: &crate::persist::FsEntry, tracked: &[ProjectFileRow]) -> F
             ("near-duplicate", "همان نام با پسوند دیگر — بازبینی لازم است")
         }
     } else if look_alike {
-        ("near-duplicate", "نام مشابه یک فایل ثبت‌شده — بازبینی لازم است")
+        (
+            "near-duplicate",
+            "نام مشابه یک فایل ثبت‌شده — بازبینی لازم است",
+        )
     } else {
         ("new", "فایل تازه — در این پروژه ثبت نشده")
     };
@@ -1806,7 +1868,10 @@ mod tests {
 
     #[test]
     fn extensions_normalise_and_filter() {
-        assert_eq!(clean_exts(&[".PDF".into(), " docx ".into(), "pdf".into()]), vec!["pdf", "docx"]);
+        assert_eq!(
+            clean_exts(&[".PDF".into(), " docx ".into(), "pdf".into()]),
+            vec!["pdf", "docx"]
+        );
         assert!(!is_rejected_ext("pdf", &[]));
         assert!(!is_rejected_ext("PDF", &["pdf".into()]));
         assert!(is_rejected_ext("exe", &["pdf".into(), "docx".into()]));
@@ -1825,7 +1890,13 @@ mod tests {
         }
     }
 
-    fn tracked(name: &str, path: &str, hash: Option<&str>, size: i64, version: i64) -> ProjectFileRow {
+    fn tracked(
+        name: &str,
+        path: &str,
+        hash: Option<&str>,
+        size: i64,
+        version: i64,
+    ) -> ProjectFileRow {
         ProjectFileRow {
             entry_id: Some(path.to_string()),
             source_path: path.to_string(),
@@ -1843,36 +1914,78 @@ mod tests {
 
     #[test]
     fn verdict_flags_duplicates_and_new_versions() {
-        let held = vec![
-            tracked("قرارداد ثامن - نسخه ۱.pdf", "D:\\ثامن\\قرارداد ثامن - نسخه ۱.pdf", Some("aa"), 100, 1),
-        ];
+        let held = vec![tracked(
+            "قرارداد ثامن - نسخه ۱.pdf",
+            "D:\\ثامن\\قرارداد ثامن - نسخه ۱.pdf",
+            Some("aa"),
+            100,
+            1,
+        )];
 
         // The very same file, already tracked.
         let same = verdict_for(
-            &entry("قرارداد ثامن - نسخه ۱.pdf", "D:\\ثامن\\قرارداد ثامن - نسخه ۱.pdf", Some("aa"), 100),
+            &entry(
+                "قرارداد ثامن - نسخه ۱.pdf",
+                "D:\\ثامن\\قرارداد ثامن - نسخه ۱.pdf",
+                Some("aa"),
+                100,
+            ),
             &held,
         );
         assert_eq!(same.verdict, "unchanged");
 
         // The same bytes under another spelling of the name.
-        let dup = verdict_for(&entry("قرارداد ثامن نسخه 1.pdf", "G:\\آرشیو\\x.pdf", Some("aa"), 100), &held);
+        let dup = verdict_for(
+            &entry(
+                "قرارداد ثامن نسخه 1.pdf",
+                "G:\\آرشیو\\x.pdf",
+                Some("aa"),
+                100,
+            ),
+            &held,
+        );
         assert_eq!(dup.verdict, "duplicate");
 
         // Same document, new content → the next version.
-        let newer = verdict_for(&entry("قرارداد ثامن.pdf", "D:\\ثامن\\جدید\\قرارداد ثامن.pdf", Some("bb"), 140), &held);
+        let newer = verdict_for(
+            &entry(
+                "قرارداد ثامن.pdf",
+                "D:\\ثامن\\جدید\\قرارداد ثامن.pdf",
+                Some("bb"),
+                140,
+            ),
+            &held,
+        );
         assert_eq!(newer.verdict, "modified");
         assert_eq!(newer.version, Some(2));
 
         // Nothing like it yet.
-        let fresh = verdict_for(&entry("صورت‌جلسه.pdf", "D:\\ثامن\\صورت‌جلسه.pdf", Some("cc"), 10), &held);
+        let fresh = verdict_for(
+            &entry("صورت‌جلسه.pdf", "D:\\ثامن\\صورت‌جلسه.pdf", Some("cc"), 10),
+            &held,
+        );
         assert_eq!(fresh.verdict, "new");
         assert_eq!(fresh.version, Some(1));
     }
 
     #[test]
     fn verdict_spots_a_look_alike_name() {
-        let held = vec![tracked("samen contract.pdf", "D:\\ثامن\\samen contract.pdf", Some("aa"), 10, 1)];
-        let near = verdict_for(&entry("samen kontract.pdf", "D:\\ثامن\\kontract.pdf", Some("bb"), 12), &held);
+        let held = vec![tracked(
+            "samen contract.pdf",
+            "D:\\ثامن\\samen contract.pdf",
+            Some("aa"),
+            10,
+            1,
+        )];
+        let near = verdict_for(
+            &entry(
+                "samen kontract.pdf",
+                "D:\\ثامن\\kontract.pdf",
+                Some("bb"),
+                12,
+            ),
+            &held,
+        );
         assert_eq!(near.verdict, "near-duplicate");
     }
 }

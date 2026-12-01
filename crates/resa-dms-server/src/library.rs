@@ -11,8 +11,8 @@ use std::sync::Arc;
 use axum::Json;
 use axum::extract::State;
 use jiff::Timestamp;
-use serde::Deserialize;
 use resa_dms_common::{Confidentiality, DocumentId, DocumentStatus};
+use serde::Deserialize;
 
 use crate::AppState;
 use crate::PersistOp;
@@ -41,7 +41,8 @@ pub async fn import(
     Principal(actor): Principal,
     Json(body): Json<ImportRequest>,
 ) -> Result<Json<ImportOutcome>, ApiError> {
-    let db = state.db_handle()
+    let db = state
+        .db_handle()
         .ok_or_else(|| ApiError::Internal("no database attached".into()))?;
 
     let project = body.project.trim().to_string();
@@ -57,7 +58,10 @@ pub async fn import(
     };
 
     let folder = format!("/{bucket}/{}", sanitize_segment(&project));
-    let target_dir = state.library_root().join(bucket).join(sanitize_segment(&project));
+    let target_dir = state
+        .library_root()
+        .join(bucket)
+        .join(sanitize_segment(&project));
     std::fs::create_dir_all(&target_dir)
         .map_err(|error| ApiError::Internal(format!("cannot create {target_dir:?}: {error}")))?;
 
@@ -81,7 +85,10 @@ pub async fn import(
 
         let mut metadata = std::collections::BTreeMap::new();
         metadata.insert("source_path".to_string(), entry.path.clone());
-        metadata.insert("library_path".to_string(), library_path.to_string_lossy().to_string());
+        metadata.insert(
+            "library_path".to_string(),
+            library_path.to_string_lossy().to_string(),
+        );
         metadata.insert("size".to_string(), entry.size.to_string());
         metadata.insert("modified_at".to_string(), entry.modified_at.to_string());
         if let Some(hash) = &entry.hash {

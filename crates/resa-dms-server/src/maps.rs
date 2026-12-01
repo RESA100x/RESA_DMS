@@ -130,7 +130,9 @@ pub async fn summary(
     State(state): State<Arc<AppState>>,
     Principal(_actor): Principal,
 ) -> Result<Json<FileMap>, ApiError> {
-    let db = state.db_handle().ok_or_else(|| ApiError::Internal("no database attached".into()))?;
+    let db = state
+        .db_handle()
+        .ok_or_else(|| ApiError::Internal("no database attached".into()))?;
 
     if let Ok(cache) = SUMMARY_CACHE.lock()
         && let Some((stamp, cached)) = cache.as_ref()
@@ -157,7 +159,9 @@ pub async fn children(
     Principal(_actor): Principal,
     Query(query): Query<ChildrenQuery>,
 ) -> Result<Json<Children>, ApiError> {
-    let db = state.db_handle().ok_or_else(|| ApiError::Internal("no database attached".into()))?;
+    let db = state
+        .db_handle()
+        .ok_or_else(|| ApiError::Internal("no database attached".into()))?;
     let prefix = normalize_prefix(&query.prefix.unwrap_or_default());
 
     let rollup = db
@@ -171,21 +175,24 @@ pub async fn children(
         // No rollup yet (a fresh install or a scan in flight): fall back to the
         // live aggregation, which is correct but slower.
         let buckets = db.folder_children(&prefix, MAX_CHILDREN).await;
-        (false, buckets.map(|buckets| {
-            buckets
-                .into_iter()
-                .map(|bucket| FolderNode {
-                    path: join_prefix(&prefix, &bucket.name),
-                    parent: prefix.clone(),
-                    name: bucket.name,
-                    files: bucket.files,
-                    bytes: bucket.bytes,
-                    dirs: 0,
-                    direct_files: 0,
-                    direct_bytes: 0,
-                })
-                .collect()
-        }))
+        (
+            false,
+            buckets.map(|buckets| {
+                buckets
+                    .into_iter()
+                    .map(|bucket| FolderNode {
+                        path: join_prefix(&prefix, &bucket.name),
+                        parent: prefix.clone(),
+                        name: bucket.name,
+                        files: bucket.files,
+                        bytes: bucket.bytes,
+                        dirs: 0,
+                        direct_files: 0,
+                        direct_bytes: 0,
+                    })
+                    .collect()
+            }),
+        )
     };
 
     let folders = folders.map_err(|error| ApiError::Internal(error.to_string()))?;
@@ -203,7 +210,9 @@ pub async fn rebuild(
     State(state): State<Arc<AppState>>,
     Principal(_actor): Principal,
 ) -> Result<Json<RollupReport>, ApiError> {
-    let db = state.db_handle().ok_or_else(|| ApiError::Internal("no database attached".into()))?;
+    let db = state
+        .db_handle()
+        .ok_or_else(|| ApiError::Internal("no database attached".into()))?;
     let report = db
         .rebuild_folder_rollup()
         .await

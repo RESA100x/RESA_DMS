@@ -146,7 +146,7 @@ mod stub {
 
 #[cfg(windows)]
 mod imp {
-    use std::ffi::{c_int, OsStr};
+    use std::ffi::{OsStr, c_int};
     use std::os::windows::ffi::OsStrExt as _;
     use std::path::{Path, PathBuf};
     use std::process::{Command, Stdio};
@@ -411,7 +411,9 @@ mod imp {
         for key in ["ProgramFiles", "ProgramFiles(x86)", "ProgramW6432"] {
             if let Some(root) = std::env::var_os(key) {
                 candidates.push(
-                    PathBuf::from(root).join("Everything").join("Everything64.dll"),
+                    PathBuf::from(root)
+                        .join("Everything")
+                        .join("Everything64.dll"),
                 );
             }
         }
@@ -464,7 +466,9 @@ mod imp {
         // developer checkout without the fetched binaries still gets an index.
         for key in ["ProgramFiles", "ProgramFiles(x86)", "ProgramW6432"] {
             if let Some(root) = std::env::var_os(key) {
-                let path = PathBuf::from(root).join("Everything").join("Everything.exe");
+                let path = PathBuf::from(root)
+                    .join("Everything")
+                    .join("Everything.exe");
                 if path.exists() {
                     return Some((path, false));
                 }
@@ -537,7 +541,11 @@ mod imp {
             }
         }
 
-        if staged.exists() { staged } else { exe.to_path_buf() }
+        if staged.exists() {
+            staged
+        } else {
+            exe.to_path_buf()
+        }
     }
 
     /// Make sure an Everything engine is answering.
@@ -740,10 +748,7 @@ mod imp {
                 set_search_w: symbol!("Everything_SetSearchW", unsafe extern "C" fn(*const u16)),
                 set_match_path: symbol!("Everything_SetMatchPath", unsafe extern "C" fn(c_int)),
                 set_match_case: symbol!("Everything_SetMatchCase", unsafe extern "C" fn(c_int)),
-                set_request_flags: symbol!(
-                    "Everything_SetRequestFlags",
-                    unsafe extern "C" fn(u32)
-                ),
+                set_request_flags: symbol!("Everything_SetRequestFlags", unsafe extern "C" fn(u32)),
                 set_max: symbol!("Everything_SetMax", unsafe extern "C" fn(u32)),
                 set_offset: symbol!("Everything_SetOffset", unsafe extern "C" fn(u32)),
                 query_w: symbol!("Everything_QueryW", unsafe extern "C" fn(c_int) -> c_int),
@@ -1016,7 +1021,6 @@ mod imp {
         const WINDOWS_TO_UNIX_SECONDS: i64 = 11_644_473_600;
         (filetime / 10_000_000) as i64 - WINDOWS_TO_UNIX_SECONDS
     }
-
 }
 
 #[cfg(test)]
@@ -1045,11 +1049,17 @@ mod tests {
             ),
             "{text}"
         );
-        assert!(text.contains("ntfs_volume_paths=\"C:\",\"D:\"\r\n"), "{text}");
+        assert!(
+            text.contains("ntfs_volume_paths=\"C:\",\"D:\"\r\n"),
+            "{text}"
+        );
         assert!(text.contains("ntfs_volume_includes=0,1\r\n"), "{text}");
         assert!(text.contains("ntfs_volume_monitors=0,1\r\n"), "{text}");
         assert!(text.contains("ntfs_volume_roots=\"\",\"\"\r\n"), "{text}");
-        assert!(text.contains("ntfs_volume_include_onlys=\"\",\"\"\r\n"), "{text}");
+        assert!(
+            text.contains("ntfs_volume_include_onlys=\"\",\"\"\r\n"),
+            "{text}"
+        );
         assert!(
             text.contains("ntfs_volume_load_recent_changes=0,0\r\n"),
             "{text}"

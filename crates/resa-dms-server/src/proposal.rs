@@ -409,7 +409,10 @@ fn yes() -> bool {
 
 /// The role-name set, normalised once per build instead of per folder.
 fn role_set() -> HashSet<String> {
-    ROLE_NAMES.iter().map(|name| projects::normalize(name)).collect()
+    ROLE_NAMES
+        .iter()
+        .map(|name| projects::normalize(name))
+        .collect()
 }
 
 /// Everything a folder may *not* be named if it is to name a project:
@@ -609,10 +612,7 @@ fn plan(suggestions: &[ProposalSuggestion]) -> Vec<BucketPlan> {
                 bucket: (*bucket).to_string(),
                 label: (*label).to_string(),
                 projects: picked.len() as i64,
-                folders: picked
-                    .iter()
-                    .map(|item| item.folders.len() as i64)
-                    .sum(),
+                folders: picked.iter().map(|item| item.folders.len() as i64).sum(),
                 files: picked.iter().map(|item| item.files).sum(),
                 bytes: picked.iter().map(|item| item.bytes).sum(),
             })
@@ -652,7 +652,10 @@ pub async fn build(
         .ok_or_else(|| ApiError::Internal("no database attached".into()))?;
     let started = Instant::now();
     let min_files = body.min_files.unwrap_or(1).max(0);
-    let limit = body.limit.unwrap_or(MAX_SUGGESTIONS).clamp(1, MAX_SUGGESTIONS);
+    let limit = body
+        .limit
+        .unwrap_or(MAX_SUGGESTIONS)
+        .clamp(1, MAX_SUGGESTIONS);
 
     let rows = projects::folder_rows(&db).await.map_err(internal)?;
     let revision = db.rollup_built_at().await;
@@ -706,7 +709,11 @@ pub async fn build(
             path: row.path.clone(),
             files: row.files,
             bytes: row.bytes,
-            depth: row.path.split(['\\', '/']).filter(|s| !s.is_empty()).count(),
+            depth: row
+                .path
+                .split(['\\', '/'])
+                .filter(|s| !s.is_empty())
+                .count(),
         });
     }
 
@@ -734,9 +741,7 @@ pub async fn build(
         let mut bytes = 0i64;
         for path in kept {
             let member = cluster.members.iter().find(|m| m.path == path);
-            let (folder_files, folder_bytes) = member
-                .map(|m| (m.files, m.bytes))
-                .unwrap_or((0, 0));
+            let (folder_files, folder_bytes) = member.map(|m| (m.files, m.bytes)).unwrap_or((0, 0));
             files += folder_files;
             bytes += folder_bytes;
             wanted.insert(path.clone());
@@ -822,15 +827,14 @@ pub async fn build(
                 let mut picks: Vec<&str> = Vec::new();
                 for kid in kids.iter().copied() {
                     let norm = projects::normalize(kid);
-                    if norm.is_empty() || projects::is_generic(&norm) || !seen.insert(norm.clone()) {
+                    if norm.is_empty() || projects::is_generic(&norm) || !seen.insert(norm.clone())
+                    {
                         continue;
                     }
                     // Only the folders that say what they hold (`قراردادها`,
                     // `نقشه‌ها`, `اسکن مدارک`) are worth showing; a random
                     // subfolder name is noise on a review card.
-                    let role_like = norm
-                        .split(' ')
-                        .any(|token| role_tokens.contains(token));
+                    let role_like = norm.split(' ').any(|token| role_tokens.contains(token));
                     if role_like {
                         picks.push(kid);
                     }
@@ -920,7 +924,9 @@ pub async fn patch(
         }
         suggestion.bucket = projects::normalize_bucket(Some(&suggestion.bucket));
         suggestion.variants = projects::dedupe_strings(&suggestion.variants);
-        suggestion.folders.retain(|folder| !folder.path.trim().is_empty());
+        suggestion
+            .folders
+            .retain(|folder| !folder.path.trim().is_empty());
         // Totals always follow the ticks, so a card can never lie about what
         // the user is about to create.
         suggestion.files = suggestion
