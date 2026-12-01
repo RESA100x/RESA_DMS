@@ -3414,7 +3414,7 @@ dependencies = [
 
 [[package]]
 name = "resa-dms-common"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "jiff 0.2.46",
  "serde",
@@ -3423,7 +3423,7 @@ dependencies = [
 
 [[package]]
 name = "resa-dms-desktop"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "anyhow",
  "resa-dms-server",
@@ -3441,7 +3441,7 @@ dependencies = [
 
 [[package]]
 name = "resa-dms-server"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "anyhow",
  "axum",
@@ -3467,7 +3467,7 @@ dependencies = [
 
 [[package]]
 name = "resa-dms-storage"
-version = "1.0.1"
+version = "1.0.2"
 dependencies = [
  "async-trait",
  "resa-dms-common",

@@ -1,7 +1,7 @@
 [package]
 name = "resa-dms-desktop"
 description = "RESA_DMS Windows desktop shell"
-version = "1.0.1"
+version = "1.0.2"
 edition = "2021"
 license = "AGPL-3.0-or-later"
 
