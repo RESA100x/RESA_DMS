@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
 	onUpdateInstalled,
 	onUpdateProgress,
+	openUrl,
 	updateCheck,
 	updateConfigGet,
 	updateConfigSet,
@@ -17,17 +18,69 @@ import { Icon } from '../ui/icons';
 
 type Phase = 'idle' | 'checking' | 'ready' | 'uptodate' | 'installing' | 'done';
 
+/** Turn a raw updater error into a sentence the user can act on. */
+function explain(cause: unknown): string {
+	const text = cause instanceof Error ? cause.message : String(cause);
+	if (/40[13]/.test(text)) {
+		return 'دسترسی به مانیفست رد شد. اگر مخزن خصوصی است، در «تنظیمات پیشرفته» یک توکن دسترسی وارد کنید.';
+	}
+	if (/404|not found/i.test(text)) {
+		return 'مانیفست به‌روزرسانی پیدا نشد. یا هنوز ریلیزی منتشر نشده، یا آدرس مانیفست اشتباه است.';
+	}
+	if (/dns|connect|timed? ?out|network|tls|certificate/i.test(text)) {
+		return 'اتصال به سرور به‌روزرسانی برقرار نشد. اینترنت یا پروکسی سیستم را بررسی کنید.';
+	}
+	if (/signature|verify|public key/i.test(text)) {
+		return 'امضای فایل به‌روزرسانی معتبر نبود؛ به‌خاطر امنیت نصب متوقف شد.';
+	}
+	return text;
+}
+
+/** `https://github.com/owner/repo/releases/...` → the releases page. */
+function releasesPage(endpoint: string | null | undefined): string | null {
+	if (!endpoint) return null;
+	const match = endpoint.match(/^(https?:\/\/[^/]+\/[^/]+\/[^/]+)\/releases/i);
+	return match ? `${match[1]}/releases` : null;
+}
+
+function clock(date: Date): string {
+	return date.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
+}
+
 export default function Updates() {
 	const [config, setConfig] = useState<UpdateConfigView | null>(null);
 	const [report, setReport] = useState<UpdateCheckReport | null>(null);
 	const [phase, setPhase] = useState<Phase>('idle');
 	const [error, setError] = useState<string | null>(null);
 	const [progress, setProgress] = useState<UpdateProgress | null>(null);
-	const [showSettings, setShowSettings] = useState(false);
+	const [checkedAt, setCheckedAt] = useState<Date | null>(null);
+	const [advanced, setAdvanced] = useState(false);
 	const [endpoint, setEndpoint] = useState('');
 	const [token, setToken] = useState('');
 	const [saving, setSaving] = useState(false);
 	const mounted = useRef(true);
+	const autoChecked = useRef(false);
+
+	const runCheck = useCallback(async () => {
+		setError(null);
+		setPhase('checking');
+		try {
+			const next = await updateCheck();
+			if (!mounted.current) return;
+			if (!next) {
+				setError('این صفحه فقط در نسخهٔ نصب‌شدهٔ ویندوز کار می‌کند.');
+				setPhase('idle');
+				return;
+			}
+			setReport(next);
+			setCheckedAt(new Date());
+			setPhase(next.available ? 'ready' : 'uptodate');
+		} catch (cause) {
+			if (!mounted.current) return;
+			setError(explain(cause));
+			setPhase('idle');
+		}
+	}, []);
 
 	useEffect(() => {
 		mounted.current = true;
@@ -42,11 +95,16 @@ export default function Updates() {
 				setReport(last);
 				setPhase(last.available ? 'ready' : 'uptodate');
 			}
+			// Check once on open so the page never looks like it does nothing.
+			if (cfg && !autoChecked.current) {
+				autoChecked.current = true;
+				void runCheck();
+			}
 		})();
 		return () => {
 			mounted.current = false;
 		};
-	}, []);
+	}, [runCheck]);
 
 	useEffect(() => {
 		let unlisten: (() => void) | undefined;
@@ -64,26 +122,6 @@ export default function Updates() {
 		return () => unlisten?.();
 	}, []);
 
-	const check = useCallback(async () => {
-		setError(null);
-		setPhase('checking');
-		try {
-			const next = await updateCheck();
-			if (!mounted.current) return;
-			if (!next) {
-				setError('این صفحه فقط در نسخهٔ نصب‌شدهٔ ویندوز کار می‌کند.');
-				setPhase('idle');
-				return;
-			}
-			setReport(next);
-			setPhase(next.available ? 'ready' : 'uptodate');
-		} catch (cause) {
-			if (!mounted.current) return;
-			setError(cause instanceof Error ? cause.message : String(cause));
-			setPhase('idle');
-		}
-	}, []);
-
 	const install = useCallback(async () => {
 		setError(null);
 		setProgress(null);
@@ -92,7 +130,7 @@ export default function Updates() {
 			await updateInstall();
 		} catch (cause) {
 			if (!mounted.current) return;
-			setError(cause instanceof Error ? cause.message : String(cause));
+			setError(explain(cause));
 			setPhase('ready');
 		}
 	}, []);
@@ -103,20 +141,20 @@ export default function Updates() {
 		try {
 			const next = await updateConfigSet({
 				endpoint,
-				token: token.trim() ? token : undefined,
-				clearToken: !token.trim() && false
+				token: token.trim() ? token : undefined
 			});
 			if (!mounted.current) return;
 			if (next) setConfig(next);
 			setToken('');
-			setShowSettings(false);
+			setAdvanced(false);
+			void runCheck();
 		} catch (cause) {
 			if (!mounted.current) return;
-			setError(cause instanceof Error ? cause.message : String(cause));
+			setError(explain(cause));
 		} finally {
 			if (mounted.current) setSaving(false);
 		}
-	}, [endpoint, token]);
+	}, [endpoint, token, runCheck]);
 
 	const clearToken = useCallback(async () => {
 		setSaving(true);
@@ -127,7 +165,7 @@ export default function Updates() {
 			if (next) setConfig(next);
 		} catch (cause) {
 			if (!mounted.current) return;
-			setError(cause instanceof Error ? cause.message : String(cause));
+			setError(explain(cause));
 		} finally {
 			if (mounted.current) setSaving(false);
 		}
@@ -138,6 +176,7 @@ export default function Updates() {
 		progress && progress.total && progress.total > 0
 			? Math.min(100, Math.round((progress.downloaded / progress.total) * 100))
 			: null;
+	const releases = releasesPage(config?.endpoint ?? config?.defaultEndpoint);
 
 	return (
 		<section className="module module--flush">
@@ -160,13 +199,9 @@ export default function Updates() {
 					</div>
 
 					<div className="upd__actions">
-						<button
-							className="button"
-							onClick={() => void check()}
-							disabled={busy}
-						>
+						<button className="button" onClick={() => void runCheck()} disabled={busy}>
 							<Icon name="refresh" size={15} />
-							بررسی به‌روزرسانی
+							{phase === 'checking' ? 'در حال بررسی…' : 'بررسی به‌روزرسانی'}
 						</button>
 						<button
 							className="button button--primary"
@@ -213,6 +248,9 @@ export default function Updates() {
 					{report?.status && phase !== 'checking' && (
 						<span className="upd__status-text">{report.status}</span>
 					)}
+					{checkedAt && phase !== 'checking' && (
+						<span className="upd__checked">آخرین بررسی: {clock(checkedAt)}</span>
+					)}
 				</div>
 
 				{(phase === 'installing' || phase === 'done') && (
@@ -235,9 +273,18 @@ export default function Updates() {
 					<div className="panel">
 						<h3 className="section__title">
 							<Icon name="file" size={15} />
-							یادداشت نسخهٔ جدید
+							یادداشت نسخهٔ {report.version}
 						</h3>
 						<pre className="upd__notes">{report.notes}</pre>
+						{releases && (
+							<button
+								className="button button--ghost button--sm upd__release-link"
+								onClick={() => void openUrl(releases)}
+							>
+								<Icon name="external" size={14} />
+								دیدن صفحهٔ ریلیزها در گیت‌هاب
+							</button>
+						)}
 					</div>
 				)}
 
@@ -254,30 +301,37 @@ export default function Updates() {
 						منبع به‌روزرسانی
 					</h3>
 					<p className="upd__hint">
-						برنامه نسخهٔ تازه را از این آدرس می‌خواند. اگر مخزن خصوصی است، یک توکن
-						دسترسی هم لازم است. این تنظیمات در فایل <code>update.json</code> کنار دادهٔ
-						برنامه ذخیره می‌شود و لازم نیست هر بار وارد شود.
+						برنامه نسخهٔ تازه را از این آدرس می‌خواند و نصب‌کنندهٔ امضاشده را
+						می‌گیرد. این تنظیمات در فایل <code>update.json</code> کنار دادهٔ برنامه
+						ذخیره می‌شود و لازم نیست هر بار وارد شود.
 					</p>
 					<div className="upd__source">
 						<span className="upd__source-label">آدرس فعلی</span>
 						<code className="upd__source-url" dir="ltr">
 							{config?.endpoint ?? config?.defaultEndpoint ?? '—'}
 						</code>
-						<Badge tone={config?.hasToken ? 'success' : 'neutral'} icon={config?.hasToken ? 'check' : 'info'}>
-							{config?.hasToken ? 'توکن تنظیم شده' : 'بدون توکن'}
+						<Badge
+							tone={config?.hasToken ? 'success' : 'neutral'}
+							icon={config?.hasToken ? 'check' : 'info'}
+						>
+							{config?.hasToken ? 'توکن تنظیم شده' : 'بدون نیاز به توکن'}
 						</Badge>
 					</div>
+					<p className="upd__note">
+						برای مخزن عمومی هیچ توکنی لازم نیست. توکن فقط وقتی لازم است که فایل‌های
+						ریلیز روی یک سرور خصوصی باشند.
+					</p>
 					<div className="upd__source-actions">
 						<button
 							className="button button--ghost button--sm"
 							onClick={() => {
-								setShowSettings((value) => !value);
+								setAdvanced((value) => !value);
 								setEndpoint(config?.endpoint ?? '');
 								setToken('');
 							}}
 						>
 							<Icon name="edit" size={14} />
-							تنظیم آدرس و توکن
+							تنظیمات پیشرفته
 						</button>
 						{config?.hasToken && (
 							<button
@@ -290,7 +344,7 @@ export default function Updates() {
 						)}
 					</div>
 
-					{showSettings && (
+					{advanced && (
 						<div className="upd__form">
 							<label className="upd__field">
 								<span>آدرس مانیفست (latest.json)</span>
@@ -303,13 +357,13 @@ export default function Updates() {
 								/>
 							</label>
 							<label className="upd__field">
-								<span>توکن دسترسی (اختیاری)</span>
+								<span>توکن دسترسی (فقط برای سرور خصوصی)</span>
 								<input
 									className="field"
 									dir="ltr"
 									type="password"
 									value={token}
-									placeholder={config?.hasToken ? 'توکن ذخیره شده است' : 'برای مخزن خصوصی'}
+									placeholder={config?.hasToken ? 'توکن ذخیره شده است' : 'اختیاری'}
 									onChange={(event) => setToken(event.target.value)}
 								/>
 							</label>
@@ -320,11 +374,11 @@ export default function Updates() {
 									disabled={saving}
 								>
 									<Icon name="check" size={14} />
-									ذخیره
+									ذخیره و بررسی
 								</button>
 								<button
 									className="button button--ghost button--sm"
-									onClick={() => setShowSettings(false)}
+									onClick={() => setAdvanced(false)}
 								>
 									انصراف
 								</button>

@@ -3556,3 +3556,19 @@ select {
 	display: flex;
 	gap: var(--space-2);
 }
+
+.upd__checked {
+	color: var(--text-tertiary);
+	font-size: var(--text-xs);
+}
+
+.upd__note {
+	margin: var(--space-2) 0 0;
+	color: var(--text-tertiary);
+	font-size: var(--text-xs);
+	line-height: 1.8;
+}
+
+.upd__release-link {
+	margin-top: var(--space-3);
+}

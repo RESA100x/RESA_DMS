@@ -13,6 +13,15 @@ async function call(command: string, path: string): Promise<void> {
 export const openPath = (path: string) => call('open_path', path);
 export const revealPath = (path: string) => call('reveal_path', path);
 
+/** Open an http(s) link in the user's default browser. */
+export async function openUrl(url: string): Promise<void> {
+	if (!isDesktop) {
+		window.open(url, '_blank', 'noopener');
+		return;
+	}
+	await invoke('open_url', { url });
+}
+
 /** The native Windows "select a folder" dialog, or `null` outside the shell. */
 export async function pickFolder(title = 'انتخاب پوشه'): Promise<string | null> {
 	if (!isDesktop) return null;

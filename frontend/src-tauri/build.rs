@@ -33,6 +33,12 @@ const APP_MANIFEST: &str = r#"<assembly xmlns="urn:schemas-microsoft-com:asm.v1"
 
 fn main() {
     warn_if_engine_missing();
+    // Escape hatch for headless checks (CI / automated probes) that cannot
+    // answer the UAC prompt: build without the elevation manifest.
+    if std::env::var_os("RESA_DMS_NO_ADMIN_MANIFEST").is_some() {
+        tauri_build::try_build(tauri_build::Attributes::new()).expect("failed to run tauri-build");
+        return;
+    }
     tauri_build::try_build(
         tauri_build::Attributes::new()
             .windows_attributes(tauri_build::WindowsAttributes::new().app_manifest(APP_MANIFEST)),

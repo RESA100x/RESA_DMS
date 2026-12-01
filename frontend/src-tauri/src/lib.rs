@@ -45,6 +45,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             open_path,
             reveal_path,
+            open_url,
             updater::update_config_get,
             updater::update_config_set,
             updater::update_check,
@@ -176,6 +177,19 @@ fn open_path(path: String) -> Result<(), String> {
 #[tauri::command]
 fn reveal_path(path: String) -> Result<(), String> {
     open_with_shell(&path, true)
+}
+
+/// Open an `https://` link in the user's default browser.
+#[tauri::command]
+fn open_url(url: String) -> Result<(), String> {
+    if !url.starts_with("https://") && !url.starts_with("http://") {
+        return Err("فقط نشانی‌های http و https باز می‌شوند".to_string());
+    }
+    std::process::Command::new("explorer.exe")
+        .arg(&url)
+        .spawn()
+        .map(|_| ())
+        .map_err(|error| error.to_string())
 }
 
 fn open_with_shell(path: &str, reveal: bool) -> Result<(), String> {
