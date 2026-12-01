@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { open } from '@tauri-apps/plugin-dialog';
 
 import { api, type FsEntry, type IndexSources, type ScanJob } from '../api';
-import { revealPath } from '../desktop';
+import { openPath, revealPath } from '../desktop';
 import { Badge, EmptyState, ExtBadge, StatTile } from '../ui/bits';
+import { FileGrid, ViewSwitch, useViewMode } from '../ui/fileview';
 import { formatBytes, formatNumber } from '../ui/format';
 import { Icon } from '../ui/icons';
 
@@ -26,6 +27,7 @@ export default function Collector({ onImported }: { onImported: () => void }) {
 	const [message, setMessage] = useState<string | null>(null);
 	const [sources, setSources] = useState<IndexSources | null>(null);
 	const [source, setSource] = useState<'auto' | 'everything' | 'walk'>('auto');
+	const [view, setView] = useViewMode('resa.collect.view');
 	const pollRef = useRef<number | null>(null);
 
 	const loadEntries = async (nextText = text, nextExt = ext) => {
@@ -214,6 +216,9 @@ export default function Collector({ onImported }: { onImported: () => void }) {
 						<Icon name="file" size={15} />
 						فایل‌های ایندکس‌شده
 						<span className="chip">{formatNumber(entries.length)}</span>
+						<span style={{ marginInlineStart: 'auto' }}>
+							<ViewSwitch view={view} onChange={setView} />
+						</span>
 					</h3>
 
 					<div className="row" style={{ marginBottom: 'var(--space-3)' }}>
@@ -248,6 +253,20 @@ export default function Collector({ onImported }: { onImported: () => void }) {
 							icon="inbox"
 							title="فایلی برای نمایش نیست"
 							hint="یک مسیر انتخاب کن و «شروع اسکن» را بزن."
+						/>
+					) : view === 'grid' ? (
+						<FileGrid
+							items={entries.map((entry) => ({
+								id: entry.id,
+								name: entry.name,
+								ext: entry.ext,
+								path: entry.path,
+								meta: formatBytes(entry.size),
+								selected: selected.has(entry.id),
+								onToggle: () => toggle(entry.id)
+							}))}
+							onOpen={(item) => void openPath(item.path)}
+							onReveal={(item) => void revealPath(item.path)}
 						/>
 					) : (
 						<ul className="flist flist--pick">

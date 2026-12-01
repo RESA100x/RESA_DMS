@@ -2,27 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { open } from '@tauri-apps/plugin-dialog';
 
 import { api, type FileSearch, type FileSearchParams, type SearchIndex } from '../api';
-import { openPath, revealPath, thumbUrl } from '../desktop';
+import { openPath, revealPath } from '../desktop';
 import { Badge, ExtBadge, StatTile } from '../ui/bits';
+import { FileGrid, ViewSwitch, useViewMode } from '../ui/fileview';
 import { formatBytes, formatDate, formatNumber } from '../ui/format';
 import { Icon } from '../ui/icons';
 
 const PAGE_SIZE = 100;
-
-/** Extensions the webview can decode itself, so a grid can show the picture. */
-const IMAGE_EXTS = new Set(['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'ico', 'avif', 'svg']);
-
-type ViewMode = 'list' | 'grid';
-
-const VIEW_KEY = 'resa.search.view';
-
-function readView(): ViewMode {
-	try {
-		return localStorage.getItem(VIEW_KEY) === 'grid' ? 'grid' : 'list';
-	} catch {
-		return 'list';
-	}
-}
 
 const UNITS: Record<string, number> = { B: 1, KB: 1024, MB: 1024 ** 2, GB: 1024 ** 3 };
 
@@ -102,7 +88,7 @@ export default function Search() {
 	const [sort, setSort] = useState<SortValue>('date');
 	const [order, setOrder] = useState<'asc' | 'desc'>('desc');
 	const [filtersOpen, setFiltersOpen] = useState(false);
-	const [view, setView] = useState<ViewMode>(readView);
+	const [view, setView] = useViewMode('resa.search.view');
 
 	const [applied, setApplied] = useState<Applied | null>(null);
 	const [result, setResult] = useState<FileSearch | null>(null);
@@ -125,15 +111,6 @@ export default function Search() {
 	useEffect(() => {
 		void loadIndexStatus();
 	}, [loadIndexStatus]);
-
-	useEffect(() => {
-		try {
-			localStorage.setItem(VIEW_KEY, view);
-		} catch {
-			// A private-mode webview can refuse storage; the toggle still works
-			// for this session.
-		}
-	}, [view]);
 
 	const run = useCallback(async (query: Applied, nextOffset: number) => {
 		const id = requestId.current + 1;
@@ -312,26 +289,7 @@ export default function Search() {
 						فیلترها
 						{activeFilters > 0 && <span className="count">{formatNumber(activeFilters)}</span>}
 					</button>
-					<div className="viewswitch" role="group" aria-label="حالت نمایش">
-						<button
-							className="viewswitch__button"
-							data-on={view === 'list'}
-							onClick={() => setView('list')}
-							title="نمای فهرست"
-							type="button"
-						>
-							<Icon name="list" size={16} />
-						</button>
-						<button
-							className="viewswitch__button"
-							data-on={view === 'grid'}
-							onClick={() => setView('grid')}
-							title="نمای تصویری"
-							type="button"
-						>
-							<Icon name="grid" size={16} />
-						</button>
-					</div>
+					<ViewSwitch view={view} onChange={setView} />
 					<button className="button button--primary button--lg" onClick={submit} disabled={loading}>
 						{loading ? 'در حال جست‌وجو…' : 'جست‌وجو'}
 					</button>
@@ -575,50 +533,17 @@ export default function Search() {
 						</li>
 					</ul>
 				) : view === 'grid' ? (
-					<div className="fgrid">
-						{items.map((entry) => {
-							const thumb = IMAGE_EXTS.has(entry.ext) ? thumbUrl(entry.path) : null;
-							return (
-								<article className="fcard" key={entry.id}>
-									<button
-										className="fcard__thumb"
-										onClick={() => void openPath(entry.path)}
-										title={entry.name}
-										type="button"
-									>
-										<ExtBadge ext={entry.ext} />
-										{thumb && (
-											<img
-												src={thumb}
-												alt=""
-												loading="lazy"
-												decoding="async"
-												onError={(event) => event.currentTarget.remove()}
-											/>
-										)}
-									</button>
-									<div className="fcard__body">
-										<span className="fcard__name" title={entry.name}>
-											{entry.name}
-										</span>
-										<span className="fcard__meta">
-											{formatBytes(entry.size)} · {formatDate(entry.modified_at)}
-										</span>
-									</div>
-									<div className="fcard__actions">
-										<button
-											className="icon-button"
-											title="نمایش در ویندوز"
-											onClick={() => void revealPath(entry.path)}
-											type="button"
-										>
-											<Icon name="reveal" size={14} />
-										</button>
-									</div>
-								</article>
-							);
-						})}
-					</div>
+					<FileGrid
+						items={items.map((entry) => ({
+							id: entry.id,
+							name: entry.name,
+							ext: entry.ext,
+							path: entry.path,
+							meta: `${formatBytes(entry.size)} · ${formatDate(entry.modified_at)}`
+						}))}
+						onOpen={(item) => void openPath(item.path)}
+						onReveal={(item) => void revealPath(item.path)}
+					/>
 				) : (
 					<ul className="flist">
 						{items.map((entry) => (

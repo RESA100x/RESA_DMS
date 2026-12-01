@@ -3,11 +3,13 @@ import { useMemo, useState } from 'react';
 import type { DocumentRecord } from '../api';
 import { openPath, revealPath } from '../desktop';
 import { EmptyState, ExtBadge } from '../ui/bits';
+import { FileGrid, ViewSwitch, useViewMode } from '../ui/fileview';
 import { formatBytes, formatNumber } from '../ui/format';
 import { Icon } from '../ui/icons';
 
 export default function AllFiles({ documents }: { documents: DocumentRecord[] }) {
 	const [text, setText] = useState('');
+	const [view, setView] = useViewMode('resa.library.view');
 
 	const visible = useMemo(() => {
 		const needle = text.trim().toLowerCase();
@@ -32,6 +34,7 @@ export default function AllFiles({ documents }: { documents: DocumentRecord[] })
 						placeholder="فیلتر در کتابخانه…"
 					/>
 					<span className="chip">{formatNumber(visible.length)} سند</span>
+					<ViewSwitch view={view} onChange={setView} />
 				</div>
 			</div>
 
@@ -41,6 +44,21 @@ export default function AllFiles({ documents }: { documents: DocumentRecord[] })
 						icon="file"
 						title="کتابخانه خالی است"
 						hint="پس از جمع‌آوری فایل‌های یک پروژه، اسناد این‌جا نمایش داده می‌شوند."
+					/>
+				) : view === 'grid' ? (
+					<FileGrid
+						items={visible.map((document) => {
+							const ext = (document.metadata?.ext as string) ?? nameExt(document.title);
+							return {
+								id: document.id,
+								name: document.title,
+								ext,
+								path: document.metadata?.library_path ?? '',
+								meta: `${formatBytes(Number(document.metadata?.size ?? 0))} · ${document.folder ?? 'بدون پوشه'}`
+							};
+						})}
+						onOpen={(item) => void openPath(item.path)}
+						onReveal={(item) => void revealPath(item.path)}
 					/>
 				) : (
 					<ul className="flist">
