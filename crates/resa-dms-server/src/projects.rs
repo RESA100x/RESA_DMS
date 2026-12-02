@@ -1,4 +1,4 @@
-//! Project detection — "همانندیابی پروژه‌ها".
+//! Project detection — "همتایابی پروژه‌ها".
 //!
 //! The same project is filed under different spellings across the drives:
 //! `هتل ثامن`, `موسسه ثامن`, `اداری ثامن`, `samen` — sometimes with a typo in

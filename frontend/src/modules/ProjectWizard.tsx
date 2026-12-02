@@ -3,7 +3,7 @@
  *
  * Three short steps, each one visual: the شناسنامه (name, PARA bucket, the
  * project document, accepted types), then the folders — either typed by hand,
- * picked from Windows, or found by name through همان‌ندیابی — and finally a
+ * picked from Windows, or found by name through همتایابی — and finally a
  * review sheet that says exactly what is about to be registered.
  */
 

@@ -318,7 +318,7 @@ impl Database {
                 source_path TEXT NOT NULL, added_at TEXT NOT NULL,
                 PRIMARY KEY (document_id, library_path));
 
-            -- Confirmed projects ("همانندیابی"): the name variants and the
+            -- Confirmed projects ("همتایابی"): the name variants and the
             -- folders the user ticked, plus the last gather report.
             CREATE TABLE IF NOT EXISTS projects (
                 id TEXT PRIMARY KEY, payload TEXT NOT NULL,

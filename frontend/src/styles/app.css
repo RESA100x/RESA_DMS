@@ -896,8 +896,9 @@ select {
 
 .list--table .list__item {
 	display: grid;
-	grid-template-columns: minmax(120px, 2fr) 80px 80px 100px 70px 90px;
+	grid-template-columns: minmax(0, 2fr) 72px 72px 96px 70px 84px;
 	align-items: center;
+	min-width: 0;
 }
 
 .list--table .list__item--head {
@@ -1039,7 +1040,7 @@ select {
 	padding-top: var(--space-3);
 }
 
-/* --- project consolidation ("همان‌ندیابی") ----------------------------- */
+/* --- project consolidation ("همتایابی") ----------------------------- */
 
 .variants {
 	display: grid;
@@ -1789,7 +1790,7 @@ select {
 	transform: rotate(90deg);
 }
 
-/* --- همان‌ندیابی: variant cards ---------------------------------------- */
+/* --- همتایابی: variant cards ---------------------------------------- */
 
 .vgroup {
 	display: flex;
@@ -1936,7 +1937,7 @@ select {
 	transform: rotate(180deg);
 }
 
-/* --- folder rows (shared by همان‌ندیابی، پروژه‌ها، تکراری‌ها) ---------- */
+/* --- folder rows (shared by همتایابی، پروژه‌ها، تکراری‌ها) ---------- */
 
 .folders {
 	display: flex;
@@ -1949,9 +1950,10 @@ select {
 
 .folder {
 	display: grid;
-	grid-template-columns: auto minmax(120px, 1.3fr) auto minmax(110px, 1.5fr) auto;
+	grid-template-columns: auto minmax(0, 1.3fr) minmax(0, auto) minmax(0, 1.5fr) auto;
 	align-items: center;
 	gap: var(--space-2);
+	min-width: 0;
 	padding: var(--space-1) var(--space-2);
 	border: 1px solid transparent;
 	border-radius: var(--radius-sm);
@@ -1986,11 +1988,15 @@ select {
 }
 
 .folder__meta {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
 	color: var(--text-muted);
 	white-space: nowrap;
 }
 
 .folder__path {
+	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -2000,6 +2006,7 @@ select {
 
 .folder__actions {
 	display: flex;
+	flex: 0 0 auto;
 	justify-self: end;
 	gap: 2px;
 }
@@ -3939,7 +3946,7 @@ select {
 }
 
 .map__panel .list--table .list__item {
-	grid-template-columns: minmax(120px, 2fr) 72px 72px 96px 132px 84px;
+	grid-template-columns: minmax(0, 2fr) 60px 60px 84px 116px 76px;
 }
 
 .map__share-cell {
@@ -4225,4 +4232,34 @@ select {
 	display: flex;
 	justify-content: center;
 	margin-top: var(--space-4);
+}
+
+/* A long file or folder name must never push a row's buttons out of sight:
+   the text cells truncate, and the cells that hold buttons keep their width. */
+.folder__name,
+.folder__path,
+.folder__meta,
+.vrow__name,
+.vrow__path,
+.list__name,
+.dash__file-name,
+.dash__file-path {
+	min-width: 0;
+}
+
+.folder__actions,
+.vrow__actions,
+.gcard__foot,
+.projcard__actions,
+.map__panel {
+	min-width: 0;
+}
+
+.folder__actions,
+.vrow__actions,
+.frow__actions,
+.fcard__actions,
+.pcard__actions,
+.projcard__actions {
+	flex-shrink: 0;
 }

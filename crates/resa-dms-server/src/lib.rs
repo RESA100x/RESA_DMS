@@ -362,7 +362,7 @@ pub fn app(state: std::sync::Arc<AppState>) -> Router {
         .route("/index/map/rebuild", post(maps::rebuild))
         .route("/index/groups", get(index::groups))
         .route("/library/import", post(library::import))
-        // Project detection ("همانندیابی"): find one project's folders across
+        // Project detection ("همتایابی"): find one project's folders across
         // spellings and languages, register the confirmed ones, and gather
         // their files into a library folder.
         .route("/projects/candidates", get(projects::candidates))
@@ -559,7 +559,7 @@ pub async fn spawn_startup_scan(state: &std::sync::Arc<AppState>) {
         return;
     }
     // Build the project-detection snapshot in the background; the first
-    // "همانندیابی" search then answers from memory instead of rebuilding keys
+    // "همتایابی" search then answers from memory instead of rebuilding keys
     // for 135k folders while the user waits.
     projects::warm_cache(db.clone());
     // The version-candidate index makes «نسخه‌ها و تکراری‌ها» a few seconds

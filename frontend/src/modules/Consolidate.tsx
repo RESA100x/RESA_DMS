@@ -50,7 +50,7 @@ const EXAMPLES = ['ثامن', 'سامن', 'samen', 'هتل'];
 type Filter = ProjectRelation | 'all' | 'recommended';
 
 /**
- * «همان‌ندیابی پروژه‌ها» — the visual version.
+ * «همتایابی پروژه‌ها» — the visual version.
  *
  * The old screen was a pile of tables and technical chips. This one is built
  * from three visual layers: a big search hero, one card per spelling of the
@@ -232,7 +232,7 @@ export default function Consolidate({
 				<div className="hero__intro">
 					<span className="hero__eyebrow">
 						<Icon name="merge" size={14} />
-						همان‌ندیابی پروژه
+						همتایابی پروژه
 					</span>
 					<h2 className="hero__title">اسم پروژه را بنویس</h2>
 					<p className="hero__lead">
@@ -263,7 +263,7 @@ export default function Consolidate({
 							onClick={() => void run(query)}
 							disabled={busy}
 						>
-							{busy ? 'در حال جست‌وجو…' : 'همان‌ندیابی'}
+							{busy ? 'در حال جست‌وجو…' : 'همتایابی'}
 						</button>
 					</div>
 					<div className="hero__examples">
@@ -604,7 +604,7 @@ export default function Consolidate({
 					<EmptyState
 						icon="folder"
 						title="لیست پروژه‌ها خالی است"
-						hint="پس از همان‌ندیابی و انتخاب پوشه‌ها، پروژه را ثبت کن تا همین‌جا بیاید."
+						hint="پس از همتایابی و انتخاب پوشه‌ها، پروژه را ثبت کن تا همین‌جا بیاید."
 					/>
 				) : (
 					<div className="cards cards--projects">

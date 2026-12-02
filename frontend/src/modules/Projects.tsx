@@ -111,7 +111,7 @@ export default function Projects({
 						پروژهٔ تازه
 					</button>
 					<span className="muted">
-						پروژه را از صفر تعریف کن یا از نتیجهٔ «همان‌ندیابی» بساز؛ هر دو یک شناسنامه دارند.
+						پروژه را از صفر تعریف کن یا از نتیجهٔ «همتایابی» بساز؛ هر دو یک شناسنامه دارند.
 					</span>
 				</div>
 
@@ -129,7 +129,7 @@ export default function Projects({
 					<EmptyState
 						icon="folder"
 						title="هنوز پروژه‌ای تعریف نشده"
-						hint="با «پروژهٔ تازه» یک شناسنامه بساز، یا از صفحهٔ «همان‌ندیابی» نام پروژه را پیدا کن."
+						hint="با «پروژهٔ تازه» یک شناسنامه بساز، یا از صفحهٔ «همتایابی» نام پروژه را پیدا کن."
 					>
 						<button className="button button--primary" onClick={() => setWizard(true)} type="button">
 							<Icon name="plus" size={16} />

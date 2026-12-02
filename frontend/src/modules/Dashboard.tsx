@@ -151,7 +151,7 @@ export default function Dashboard({
 							onClick={() => onOpen('consolidate')}
 						>
 							<Icon name="merge" size={17} />
-							شروع همان‌ندیابی پروژه
+							شروع همتایابی پروژه
 						</button>
 						<button className="button button--lg" onClick={() => onOpen('search')}>
 							<Icon name="search" size={17} />
