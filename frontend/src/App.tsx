@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { api, type DocumentRecord, type IndexStats } from './api';
 import AllFiles from './modules/AllFiles';
@@ -27,6 +27,16 @@ export default function App() {
 	const [openProject, setOpenProject] = useState<string | null>(null);
 	/** A folder the dashboard asked the «نقشه فایل‌ها» page to open. */
 	const [mapFocus, setMapFocus] = useState<string | null>(null);
+	/**
+	 * Pages the user has opened at least once this session. They stay mounted
+	 * (just hidden) so a search, a filter or an open folder survives a trip to
+	 * another tab. Nothing is stored on disk: closing the app clears it.
+	 */
+	const [visited, setVisited] = useState<Set<PageId>>(() => new Set<PageId>(['home']));
+
+	useEffect(() => {
+		setVisited((current) => (current.has(page) ? current : new Set(current).add(page)));
+	}, [page]);
 
 	const refresh = useCallback(async () => {
 		try {
@@ -44,6 +54,18 @@ export default function App() {
 	}, [refresh]);
 
 	const current = PAGE_BY_ID[page];
+
+	/**
+	 * Mount a page the first time it is visited, then only show or hide it.
+	 * `display: contents` keeps the module a direct grid item, so the layout is
+	 * exactly as if the wrapper were not there.
+	 */
+	const keepAlive = (id: PageId, node: ReactNode) =>
+		visited.has(id) ? (
+			<div key={id} style={{ display: page === id ? 'contents' : 'none' }}>
+				{node}
+			</div>
+		) : null;
 
 	const counters: Partial<Record<PageId, string>> = {
 		files: documents.length > 0 ? formatNumber(documents.length) : undefined
@@ -109,7 +131,8 @@ export default function App() {
 				<ScanBanner />
 
 				<main className="grid grid--single">
-					{page === 'home' && (
+					{keepAlive(
+						'home',
 						<Dashboard
 							stats={stats}
 							documents={documents}
@@ -120,7 +143,8 @@ export default function App() {
 							}}
 						/>
 					)}
-					{page === 'consolidate' && (
+					{keepAlive(
+						'consolidate',
 						<Consolidate
 							onRegistered={(id) => {
 								setOpenProject(id);
@@ -128,18 +152,19 @@ export default function App() {
 							}}
 						/>
 					)}
-					{page === 'search' && <Search />}
-					{page === 'proposal' && <Proposal onOpenProjects={() => setPage('projects')} />}
-					{page === 'map' && <FileMap focus={mapFocus} onFocus={setMapFocus} />}
-					{page === 'groups' && <Groups />}
-					{page === 'projects' && (
+					{keepAlive('search', <Search />)}
+					{keepAlive('proposal', <Proposal onOpenProjects={() => setPage('projects')} />)}
+					{keepAlive('map', <FileMap focus={mapFocus} onFocus={setMapFocus} />)}
+					{keepAlive('groups', <Groups />)}
+					{keepAlive(
+						'projects',
 						<Projects documents={documents} focus={openProject} onFocus={setOpenProject} />
 					)}
-					{page === 'files' && <AllFiles documents={documents} />}
-					{page === 'collect' && <Collector onImported={refresh} />}
-					{page === 'settings' && <Settings />}
-					{page === 'updates' && <Updates />}
-					{page === 'stats' && <Stats stats={stats} documents={documents.length} />}
+					{keepAlive('files', <AllFiles documents={documents} />)}
+					{keepAlive('collect', <Collector onImported={refresh} />)}
+					{keepAlive('settings', <Settings />)}
+					{keepAlive('updates', <Updates />)}
+					{keepAlive('stats', <Stats stats={stats} documents={documents.length} />)}
 				</main>
 			</div>
 		</div>
