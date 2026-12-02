@@ -60,6 +60,7 @@ mod proposal;
 mod retention;
 mod scope;
 mod search;
+mod thumbs;
 
 pub use crypto::OperatorKey;
 pub use error::ApiError;
@@ -346,6 +347,8 @@ pub fn app(state: std::sync::Arc<AppState>) -> Router {
         .route("/index/files/reindex", post(index::reindex))
         // Move duplicates to the Windows Recycle Bin; the index follows.
         .route("/index/files/delete", post(maintenance::delete_files))
+        // A small cached preview for the picture grid; see `thumbs.rs`.
+        .route("/index/thumb", get(thumbs::thumb))
         // Rolling catalogue backups, written beside the database.
         .route(
             "/backup",

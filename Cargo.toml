@@ -8,7 +8,7 @@ members = [
 ]
 
 [workspace.package]
-version = "1.1.1"
+version = "1.1.2"
 edition = "2024"
 license = "AGPL-3.0-or-later"
 repository = "https://github.com/RESA100x/RESA_DMS"
@@ -32,8 +32,9 @@ blake3 = "1"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 rayon = "1"
 libloading = "0.8"
+png = "0.17"
 thiserror = "2"
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "fs", "signal", "time"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "fs", "signal", "sync", "time"] }
 tower = { version = "0.5", features = ["util"] }
 tower-http = { version = "0.6", features = ["cors"] }
 tracing = "0.1"

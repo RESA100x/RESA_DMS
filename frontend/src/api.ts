@@ -1,6 +1,15 @@
 const BASE = import.meta.env.VITE_RESA_DMS_API_URL ?? 'http://127.0.0.1:8080';
 const USER = import.meta.env.VITE_RESA_DMS_USER ?? 'owner';
 
+/**
+ * A URL for a small server-rendered preview of a file on disk. The grid uses
+ * this instead of the original file so a page of photos does not make the
+ * webview decode hundreds of full-resolution bitmaps.
+ */
+export function thumbApiUrl(path: string, size = 256): string {
+	return `${BASE}/index/thumb?path=${encodeURIComponent(path)}&size=${size}`;
+}
+
 export interface FsEntry {
 	id: string;
 	path: string;
